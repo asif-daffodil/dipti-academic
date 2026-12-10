@@ -46,8 +46,8 @@ class StudentRosterSeeder extends Seeder
         $scheme2026 = AssessmentScheme::query()->where('code', '2026-component')->firstOrFail();
         $schemeMid = AssessmentScheme::query()->where('code', '2026-mid-term')->firstOrFail();
 
-        $teacher1 = User::query()->where('email', 'teacher@dipti.local')->firstOrFail();
-        $teacher2 = User::query()->where('email', 'teacher2@dipti.local')->firstOrFail();
+        $teacher1 = User::query()->where('email', 'teacher@dipti.com.bd')->firstOrFail();
+        $teacher2 = User::query()->where('email', 'teacher2@dipti.com.bd')->firstOrFail();
 
         $offeringNode = Offering::query()->firstOrCreate(
             [
