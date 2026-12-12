@@ -97,7 +97,7 @@ export function AppSidebar() {
                     icon: ClipboardCheck,
                 },
                 {
-                    title: 'Offerings',
+                    title: 'Classes',
                     href: offeringsIndex(),
                     icon: School,
                 },

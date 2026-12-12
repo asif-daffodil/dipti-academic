@@ -138,7 +138,7 @@ export default function AttendanceIndex({
                 <Tabs defaultValue="offerings" className="space-y-4">
                     <TabsList>
                         <TabsTrigger value="offerings">
-                            Offerings ({offerings.length})
+                            Classes ({offerings.length})
                         </TabsTrigger>
                         <TabsTrigger value="submissions">
                             Accounts Submissions ({recentSubmissions.length})
@@ -148,11 +148,11 @@ export default function AttendanceIndex({
                     <TabsContent value="offerings">
                         <Card>
                             <CardHeader>
-                                <CardTitle>Class Offerings</CardTitle>
+                                <CardTitle>Classes</CardTitle>
                                 <CardDescription>
-                                    Select an offering to open today&apos;s
-                                    class session, start a new session, or
-                                    submit the month to Accounts.
+                                    Select a class to open today&apos;s class
+                                    session, start a new session, or submit the
+                                    month to Accounts.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -184,7 +184,7 @@ export default function AttendanceIndex({
                                                     colSpan={6}
                                                     className="text-center text-muted-foreground"
                                                 >
-                                                    No offerings available for
+                                                    No classes available for
                                                     your role.
                                                 </TableCell>
                                             </TableRow>
@@ -353,7 +353,7 @@ export default function AttendanceIndex({
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>Offering</TableHead>
+                                            <TableHead>Class</TableHead>
                                             <TableHead>Month</TableHead>
                                             <TableHead>Due Date</TableHead>
                                             <TableHead>Status</TableHead>

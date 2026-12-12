@@ -446,7 +446,7 @@ export default function ActivitiesShow({
                             <Button asChild variant="ghost" size="sm">
                                 <Link href={activitiesIndex()}>
                                     <ArrowLeft className="mr-1 h-4 w-4" />
-                                    All Offerings
+                                    All Classes
                                 </Link>
                             </Button>
                             <Badge variant="outline">
@@ -509,7 +509,7 @@ export default function ActivitiesShow({
                                 Submission &amp; Grading Grid
                             </TabsTrigger>
                             <TabsTrigger value="matrix">
-                                Offering Activity Matrix ({activities.length})
+                                Class Activity Matrix ({activities.length})
                             </TabsTrigger>
                             <TabsTrigger value="mapping">
                                 Map to 2026 Marks Components
@@ -859,7 +859,7 @@ export default function ActivitiesShow({
                                     <CardDescription>
                                         Cross-check earned marks, late flags,
                                         and ANS missing items across all
-                                        activities in this offering.
+                                        activities in this class.
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent className="overflow-x-auto">
@@ -1420,6 +1420,6 @@ export default function ActivitiesShow({
 ActivitiesShow.layout = {
     breadcrumbs: [
         { title: 'Class Activities', href: activitiesIndex() },
-        { title: 'Manage Offering', href: activityShow(1) },
+        { title: 'Manage Class', href: activityShow(1) },
     ],
 };

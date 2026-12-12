@@ -49,22 +49,22 @@ export default function MarksIndex({
                         Marks Entry & Workflow
                     </h1>
                     <p className="text-sm text-muted-foreground">
-                        Select an offering to enter marks, sync attendance,
+                        Select a class to enter marks, sync attendance,
                         transition approvals, or export tabulation sheets.
                     </p>
                 </div>
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Available Offerings</CardTitle>
+                        <CardTitle>Available Classes</CardTitle>
                         <CardDescription>
-                            Teachers see only offerings assigned to them.
+                            Teachers see only classes assigned to them.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                         {offerings.length === 0 ? (
                             <p className="py-6 text-sm text-muted-foreground">
-                                No course offerings assigned to your account.
+                                No classes assigned to your account.
                             </p>
                         ) : (
                             <Table>

@@ -59,8 +59,8 @@ export default function ActivitiesIndex({
                         </h1>
                         <p className="text-sm text-muted-foreground">
                             {isTeacher
-                                ? 'Create homework, assignments, quizzes, presentations, projects, and lab tasks for your assigned offerings.'
-                                : 'Browse course offerings to inspect class activities, submission statuses, and 2026 component mappings.'}
+                                ? 'Create homework, assignments, quizzes, presentations, projects, and lab tasks for your assigned classes.'
+                                : 'Browse classes to inspect class activities, submission statuses, and 2026 component mappings.'}
                         </p>
                     </div>
                     <Button asChild variant="outline" size="sm">
@@ -75,18 +75,18 @@ export default function ActivitiesIndex({
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-base">
                             <FolderKanban className="h-4 w-4" />
-                            Scoped Course Offerings ({offerings.length})
+                            Scoped Classes ({offerings.length})
                         </CardTitle>
                         <CardDescription>
-                            Open an offering to add activities, grade
-                            submissions in a grid, mark ANS, or map scores into
-                            2026 marks components.
+                            Open a class to add activities, grade submissions in
+                            a grid, mark ANS, or map scores into 2026 marks
+                            components.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                         {offerings.length === 0 ? (
                             <p className="py-6 text-sm text-muted-foreground">
-                                No offerings found in your scope.
+                                No classes found in your scope.
                             </p>
                         ) : (
                             <Table>

@@ -83,16 +83,16 @@ final class TransitionOfferingMarksAction
     private function resolveSubmit(Offering $offering, User $actor, MarksWorkflowStatus $fromStatus): MarksWorkflowStatus
     {
         if (! $actor->hasRole(UserRole::Teacher, UserRole::CourseCoordinator, UserRole::AcademicSection, UserRole::SuperAdmin)) {
-            throw new AuthorizationException('You are not authorized to submit offering marks.');
+            throw new AuthorizationException('You are not authorized to submit class marks.');
         }
 
         if ($actor->role === UserRole::Teacher && $offering->teacher_id !== $actor->id) {
-            throw new AuthorizationException('Teachers can only submit their own assigned offerings.');
+            throw new AuthorizationException('Teachers can only submit their own assigned classes.');
         }
 
         if ($fromStatus !== MarksWorkflowStatus::Draft) {
             throw ValidationException::withMessages([
-                'workflow' => 'Only offerings in Draft status can be submitted.',
+                'workflow' => 'Only classes in Draft status can be submitted.',
             ]);
         }
 

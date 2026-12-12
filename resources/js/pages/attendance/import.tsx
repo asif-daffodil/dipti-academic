@@ -262,14 +262,14 @@ export default function AttendanceImport({
                         >
                             <div className="space-y-1.5">
                                 <Label htmlFor="att-offering">
-                                    Target Offering
+                                    Target Class
                                 </Label>
                                 <Select
                                     value={offeringId}
                                     onValueChange={setOfferingId}
                                 >
                                     <SelectTrigger id="att-offering">
-                                        <SelectValue placeholder="Select offering" />
+                                        <SelectValue placeholder="Select class" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {offerings.map((o) => (
@@ -565,9 +565,9 @@ export default function AttendanceImport({
                                         {preview.reconciliation
                                             .unmatched_students.length > 0 && (
                                             <div>
-                                                <h4 className="mb-2 text-sm font-semibold text-amber-700">
+                                                <h4 className="mb-2 text-sm font-semibold text-amber-700 dark:text-amber-400">
                                                     Students in File Missing
-                                                    from Offering Roster (
+                                                    from Class Roster (
                                                     {
                                                         preview.reconciliation
                                                             .unmatched_students
@@ -597,7 +597,7 @@ export default function AttendanceImport({
                                             .missing_from_file.length > 0 && (
                                             <div>
                                                 <h4 className="mb-2 text-sm font-semibold">
-                                                    Offering Roster Students
+                                                    Class Roster Students
                                                     Missing from File (
                                                     {
                                                         preview.reconciliation
@@ -684,7 +684,7 @@ export default function AttendanceImport({
                                             .mismatches_count === 0 &&
                                             preview.reconciliation.warnings
                                                 .length === 0 && (
-                                                <p className="text-sm text-emerald-700">
+                                                <p className="text-sm text-emerald-700 dark:text-emerald-400">
                                                     Clean reconciliation: all
                                                     student IDs, session
                                                     columns, and counters match

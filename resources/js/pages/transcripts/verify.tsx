@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
+import AppearanceToggle from '@/components/appearance-toggle';
 import { Badge } from '@/components/ui/badge';
 import {
     Card,
@@ -55,6 +56,7 @@ export default function TranscriptVerify({ verification }: VerificationProps) {
     return (
         <>
             <Head title={`Verify ${verification.transcript_number}`} />
+            <AppearanceToggle className="fixed top-4 right-4 z-10" />
             <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-10">
                 <Card className="border-2">
                     <CardHeader className="space-y-3 text-center">

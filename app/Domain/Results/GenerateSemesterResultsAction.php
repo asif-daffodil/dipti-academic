@@ -66,7 +66,7 @@ final class GenerateSemesterResultsAction
         $missingOfferings = [];
         if ($allOfferings->isEmpty()) {
             $missingOfferings[] = [
-                'reason' => 'No course offerings exist for this batch, semester, and assessment type.',
+                'reason' => 'No classes exist for this batch, semester, and assessment type.',
             ];
         }
 
@@ -75,7 +75,7 @@ final class GenerateSemesterResultsAction
                 'status' => ResultRunStatus::Failed,
                 'missing_offerings' => $missingOfferings,
                 'unapproved_offerings' => $unapprovedOfferings,
-                'error_message' => 'No approved or locked offerings are available for result generation.',
+                'error_message' => 'No approved or locked classes are available for result generation.',
             ]);
 
             return $run->fresh() ?? $run;
@@ -109,7 +109,7 @@ final class GenerateSemesterResultsAction
                     'offering_id' => $offering->id,
                     'subject_code' => $offering->subject->code,
                     'subject_name' => $offering->subject->name,
-                    'reason' => 'Approved offering has zero entered student marks.',
+                    'reason' => 'Approved class has zero entered student marks.',
                 ];
             }
         }
@@ -120,7 +120,7 @@ final class GenerateSemesterResultsAction
         foreach ($approvedOfferings as $offering) {
             $resolved = $offering->resolveEffectiveScheme();
             if (! $resolved instanceof AssessmentScheme) {
-                throw new RuntimeException("Approved offering [{$offering->id}] has no assessment scheme.");
+                throw new RuntimeException("Approved class [{$offering->id}] has no assessment scheme.");
             }
             $schemesByOffering[$offering->id] = $resolved;
             $primaryScheme ??= $resolved;
@@ -265,7 +265,7 @@ final class GenerateSemesterResultsAction
             'unapproved_offerings_count' => count($unapprovedOfferings),
         ];
 
-        AuditContext::run('Generated semester results from approved offerings', function () use (
+        AuditContext::run('Generated semester results from approved classes', function () use (
             $run,
             $primaryScheme,
             $missingOfferings,

@@ -413,7 +413,7 @@ export default function AttendanceShow({
                         >
                             <Link href={attendanceIndex()}>
                                 <ArrowLeft className="mr-1.5 h-4 w-4" />
-                                All Offerings
+                                All Classes
                             </Link>
                         </Button>
                         <h1 className="text-2xl font-semibold">
@@ -1032,7 +1032,7 @@ export default function AttendanceShow({
                         <Card>
                             <CardHeader>
                                 <CardTitle>
-                                    Offering Attendance Credits &amp; Calculated
+                                    Class Attendance Credits &amp; Calculated
                                     Marks
                                 </CardTitle>
                                 <CardDescription>
@@ -1336,7 +1336,7 @@ export default function AttendanceShow({
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle>
-                                Offering Attendance Formula Rules
+                                Class Attendance Formula Rules
                             </DialogTitle>
                             <DialogDescription>
                                 Customize how attendance credits convert to the

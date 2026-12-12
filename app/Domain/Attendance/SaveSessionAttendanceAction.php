@@ -69,7 +69,7 @@ final class SaveSessionAttendanceAction
 
         if ($existsNumber) {
             throw ValidationException::withMessages([
-                'session_number' => "Session number {$nextNumber} already exists for this offering.",
+                'session_number' => "Session number {$nextNumber} already exists for this class.",
             ]);
         }
 
@@ -217,7 +217,7 @@ final class SaveSessionAttendanceAction
         foreach ($entries as $idx => $entry) {
             $enrollmentId = (int) $entry['enrollment_id'];
             if (! $roster->has($enrollmentId)) {
-                $validationErrors["entries.{$idx}.enrollment_id"] = "Enrollment [{$enrollmentId}] is not in this offering's roster.";
+                $validationErrors["entries.{$idx}.enrollment_id"] = "Enrollment [{$enrollmentId}] is not in this class's roster.";
 
                 continue;
             }

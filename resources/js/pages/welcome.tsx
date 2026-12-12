@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import AppLogoIcon from '@/components/app-logo-icon';
+import AppearanceToggle from '@/components/appearance-toggle';
 import { dashboard, login } from '@/routes';
 import { index as verifyCertificate } from '@/routes/certificates/verify';
 
@@ -96,6 +97,7 @@ export default function Welcome() {
                             </span>
                         </a>
                         <nav className="flex items-center gap-2">
+                            <AppearanceToggle />
                             {auth.user ? (
                                 <Link
                                     href={dashboard()}

@@ -390,7 +390,7 @@ class AttendanceController extends Controller
     ): RedirectResponse {
         $data = $request->validated();
 
-        AuditContext::run('Updated offering attendance mark formula & configuration', function () use ($offering, $data): void {
+        AuditContext::run('Updated class attendance mark formula & configuration', function () use ($offering, $data): void {
             $offering->update([
                 'attendance_config' => [
                     'formula' => (string) $data['formula'],
@@ -407,7 +407,7 @@ class AttendanceController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Offering attendance calculation rules updated.');
+        return back()->with('success', 'Class attendance calculation rules updated.');
     }
 
     public function submitMonthly(

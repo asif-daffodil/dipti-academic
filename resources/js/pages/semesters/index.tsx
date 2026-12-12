@@ -106,7 +106,7 @@ export default function SemestersIndex({
                                     <TableHead>Order</TableHead>
                                     <TableHead>Code</TableHead>
                                     <TableHead>Name</TableHead>
-                                    <TableHead>Offerings</TableHead>
+                                    <TableHead>Classes</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead className="text-right">
                                         Actions

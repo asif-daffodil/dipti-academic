@@ -247,8 +247,8 @@ export default function ResultsIndex({
                         Semester Results & Snapshots
                     </h1>
                     <p className="text-sm text-muted-foreground">
-                        Generates results strictly from Approved/Locked
-                        offerings and freezes immutable published snapshots.
+                        Generates results strictly from Approved/Locked classes
+                        and freezes immutable published snapshots.
                     </p>
                 </div>
 
@@ -258,8 +258,8 @@ export default function ResultsIndex({
                             Generation Scope
                         </CardTitle>
                         <CardDescription>
-                            Inspect approved/unapproved offerings and queue
-                            result computation.
+                            Inspect approved/unapproved classes and queue result
+                            computation.
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="flex flex-wrap items-end gap-3">
@@ -358,7 +358,7 @@ export default function ResultsIndex({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="auto">
-                                        From First Offering
+                                        From First Class
                                     </SelectItem>
                                     {schemes.map((sc) => (
                                         <SelectItem
@@ -388,12 +388,12 @@ export default function ResultsIndex({
                         <Alert>
                             <CheckCircle2 className="h-4 w-4" />
                             <AlertTitle>
-                                Approved Offerings (
+                                Approved Classes (
                                 {readiness.approved_offerings.length})
                             </AlertTitle>
                             <AlertDescription className="text-xs">
                                 {readiness.approved_offerings.length === 0
-                                    ? 'No approved offerings in this scope yet.'
+                                    ? 'No approved classes in this scope yet.'
                                     : readiness.approved_offerings
                                           .map(
                                               (o) =>
@@ -412,12 +412,12 @@ export default function ResultsIndex({
                         >
                             <AlertTriangle className="h-4 w-4" />
                             <AlertTitle>
-                                Unapproved / Missing Offerings (
+                                Unapproved / Missing Classes (
                                 {readiness.unapproved_offerings.length})
                             </AlertTitle>
                             <AlertDescription className="text-xs">
                                 {readiness.unapproved_offerings.length === 0
-                                    ? 'All offerings in scope are approved.'
+                                    ? 'All classes in scope are approved.'
                                     : readiness.unapproved_offerings
                                           .map(
                                               (o) =>

@@ -188,7 +188,7 @@ export default function ActivityReportsIndex({
                         <p className="text-sm text-muted-foreground">
                             Completion rates, average marks, late/missing
                             submissions, and combined attendance + activity
-                            participation per offering &amp; batch.
+                            participation per class &amp; batch.
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -275,7 +275,7 @@ export default function ActivityReportsIndex({
                             </div>
 
                             <div className="space-y-1">
-                                <Label>Offering</Label>
+                                <Label>Class</Label>
                                 <Select
                                     value={filters.offering_id || 'all'}
                                     onValueChange={(v) =>
@@ -286,11 +286,11 @@ export default function ActivityReportsIndex({
                                     }
                                 >
                                     <SelectTrigger>
-                                        <SelectValue placeholder="All Offerings" />
+                                        <SelectValue placeholder="All Classes" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">
-                                            All Offerings
+                                            All Classes
                                         </SelectItem>
                                         {filterOptions.offerings.map((o) => (
                                             <SelectItem
@@ -503,7 +503,7 @@ export default function ActivityReportsIndex({
                                         <TableRow>
                                             <TableHead>Student ID</TableHead>
                                             <TableHead>Name</TableHead>
-                                            <TableHead>Offering</TableHead>
+                                            <TableHead>Class</TableHead>
                                             <TableHead className="text-center">
                                                 Completion
                                             </TableHead>
@@ -583,14 +583,14 @@ export default function ActivityReportsIndex({
                         <Card>
                             <CardHeader>
                                 <CardTitle className="text-base">
-                                    Offering Activity Breakdown
+                                    Class Activity Breakdown
                                 </CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>Offering</TableHead>
+                                            <TableHead>Class</TableHead>
                                             <TableHead>Type</TableHead>
                                             <TableHead>Title</TableHead>
                                             <TableHead>Due</TableHead>
@@ -658,7 +658,7 @@ export default function ActivityReportsIndex({
                                         <TableRow>
                                             <TableHead>Student ID</TableHead>
                                             <TableHead>Name</TableHead>
-                                            <TableHead>Offering</TableHead>
+                                            <TableHead>Class</TableHead>
                                             <TableHead>Type</TableHead>
                                             <TableHead>Activity</TableHead>
                                             <TableHead>Due</TableHead>

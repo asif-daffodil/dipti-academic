@@ -95,7 +95,7 @@ class OfferingController extends Controller
             $offering->programs()->sync($programIds);
         }
 
-        return back()->with('success', 'Offering created successfully.');
+        return back()->with('success', 'Class created successfully.');
     }
 
     public function show(Offering $offering): Response
@@ -120,7 +120,7 @@ class OfferingController extends Controller
             $offering->programs()->sync($programIds);
         }
 
-        return back()->with('success', 'Offering updated successfully.');
+        return back()->with('success', 'Class updated successfully.');
     }
 
     public function destroy(Offering $offering): RedirectResponse
@@ -128,6 +128,6 @@ class OfferingController extends Controller
         Gate::authorize('delete', $offering);
         $offering->delete();
 
-        return back()->with('success', 'Offering deleted successfully.');
+        return back()->with('success', 'Class deleted successfully.');
     }
 }

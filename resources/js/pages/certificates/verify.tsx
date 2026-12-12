@@ -7,6 +7,7 @@ import {
     Search,
     ShieldAlert,
 } from 'lucide-react';
+import AppearanceToggle from '@/components/appearance-toggle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -97,6 +98,7 @@ export default function CertificateVerify({
     return (
         <>
             <Head title={`Verify Certificate — ${instituteName}`} />
+            <AppearanceToggle className="fixed top-4 right-4 z-10" />
             <div className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center gap-6 px-4 py-8">
                 <Card className="border-2 shadow-sm">
                     <CardHeader className="space-y-2 text-center">

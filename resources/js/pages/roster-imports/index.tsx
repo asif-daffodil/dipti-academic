@@ -219,7 +219,7 @@ export default function RosterImportsIndex({
                                     </Select>
                                 </div>
                                 <div className="space-y-1">
-                                    <Label>Attach to Offering (Optional)</Label>
+                                    <Label>Attach to Class (Optional)</Label>
                                     <Select
                                         value={offeringId}
                                         onValueChange={setOfferingId}

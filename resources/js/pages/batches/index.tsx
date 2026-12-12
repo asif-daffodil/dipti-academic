@@ -161,7 +161,7 @@ export default function BatchesIndex({
                                     <TableHead>Label</TableHead>
                                     <TableHead>Intake</TableHead>
                                     <TableHead>Enrollments</TableHead>
-                                    <TableHead>Offerings</TableHead>
+                                    <TableHead>Classes</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead className="text-right">
                                         Actions

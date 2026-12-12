@@ -225,7 +225,7 @@ const activityTypeChartConfig = {
 
 const workflowChartConfig = {
     count: {
-        label: 'Offerings',
+        label: 'Classes',
         color: 'var(--chart-1)',
     },
 } satisfies ChartConfig;
@@ -370,12 +370,10 @@ export default function Dashboard({
                             onValueChange={(v) => applyFilter('offering_id', v)}
                         >
                             <SelectTrigger className="h-8 w-64 text-xs">
-                                <SelectValue placeholder="All Offerings" />
+                                <SelectValue placeholder="All Classes" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="all">
-                                    All Offerings
-                                </SelectItem>
+                                <SelectItem value="all">All Classes</SelectItem>
                                 {filterOptions.offerings.map((o) => (
                                     <SelectItem key={o.id} value={String(o.id)}>
                                         {o.label}
@@ -400,7 +398,7 @@ export default function Dashboard({
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 Across {stats?.offerings_count ?? 0} scoped
-                                offering(s)
+                                class(es)
                             </p>
                         </CardContent>
                     </Card>
@@ -437,7 +435,7 @@ export default function Dashboard({
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 {roleView === 'teacher'
-                                    ? `${stats?.pending_verification_count ?? 0} offering(s) in Draft`
+                                    ? `${stats?.pending_verification_count ?? 0} class(es) in Draft`
                                     : `${stats?.pending_verification_count ?? 0} awaiting verification/approval`}
                             </p>
                         </CardContent>
@@ -557,8 +555,7 @@ export default function Dashboard({
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-base">
-                                Attendance % &amp; Activity Completion by
-                                Offering
+                                Attendance % &amp; Activity Completion by Class
                             </CardTitle>
                             <CardDescription>
                                 Comparing class attendance ratio against
@@ -748,17 +745,17 @@ export default function Dashboard({
                                 <CardTitle className="text-base">
                                     {roleView === 'course_coordinator'
                                         ? 'Coordinator Verification & Workflow Pipeline'
-                                        : 'Offering Marks Workflow Distribution'}
+                                        : 'Class Marks Workflow Distribution'}
                                 </CardTitle>
                                 <CardDescription>
-                                    Offerings grouped by Draft, Submitted,
+                                    Classes grouped by Draft, Submitted,
                                     Verified, Approved, and Locked state.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
                                 {workflowData.length === 0 ? (
                                     <p className="py-8 text-center text-sm text-muted-foreground">
-                                        No offerings found.
+                                        No classes found.
                                     </p>
                                 ) : (
                                     <ChartContainer
@@ -801,7 +798,7 @@ export default function Dashboard({
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2 text-base">
                                     <AlertTriangle className="h-4 w-4 text-destructive" />
-                                    At-Risk Students in Your Offerings
+                                    At-Risk Students in Your Classes
                                 </CardTitle>
                                 <CardDescription>
                                     Flagged by low attendance (&lt;{' '}
@@ -1097,22 +1094,20 @@ export default function Dashboard({
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between">
                         <div>
-                            <CardTitle>
-                                Course Offerings &amp; Marks Queue
-                            </CardTitle>
+                            <CardTitle>Classes &amp; Marks Queue</CardTitle>
                             <CardDescription>
                                 Jump straight into marks entry, verification, or
                                 tabulation sheets.
                             </CardDescription>
                         </div>
                         <Button asChild variant="outline" size="sm">
-                            <Link href={offeringsIndex()}>All Offerings</Link>
+                            <Link href={offeringsIndex()}>All Classes</Link>
                         </Button>
                     </CardHeader>
                     <CardContent>
                         {recentOfferings.length === 0 ? (
                             <p className="py-4 text-sm text-muted-foreground">
-                                No course offerings assigned yet.
+                                No classes assigned yet.
                             </p>
                         ) : (
                             <Table>
@@ -1180,7 +1175,7 @@ export default function Dashboard({
                                     Result Generation Workflow
                                 </CardTitle>
                                 <CardDescription>
-                                    Aggregate approved offerings into frozen,
+                                    Aggregate approved classes into frozen,
                                     versioned semester snapshots and export
                                     XLSX/PDF sheets.
                                 </CardDescription>

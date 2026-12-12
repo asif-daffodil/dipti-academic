@@ -28,7 +28,7 @@ final class ManageClassActivityAction
         $dueAt = $this->latenessEvaluator->parseDueAt($data['due_at'] ?? null);
 
         return AuditContext::run(
-            "Created {$type->label()} activity [{$title}] for offering #{$offering->id}",
+            "Created {$type->label()} activity [{$title}] for class #{$offering->id}",
             fn (): ClassActivity => ClassActivity::query()->create([
                 'offering_id' => $offering->id,
                 'type' => $type,

@@ -479,7 +479,7 @@ export default function FollowUpsIndex({
                                 </div>
                             </div>
                             <div className="space-y-1">
-                                <Label>Offering (Optional)</Label>
+                                <Label>Class (Optional)</Label>
                                 <Select
                                     value={offeringId}
                                     onValueChange={setOfferingId}
@@ -549,7 +549,7 @@ export default function FollowUpsIndex({
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <Label>Associate Offering (Optional)</Label>
+                                    <Label>Associate Class (Optional)</Label>
                                     <Select
                                         value={importOfferingId}
                                         onValueChange={setImportOfferingId}

@@ -36,7 +36,7 @@ final class SaveOfferingMarksAction
     {
         if ($offering->marks_workflow_status !== MarksWorkflowStatus::Draft) {
             throw ValidationException::withMessages([
-                'workflow' => "Marks cannot be edited while the offering is in [{$offering->marks_workflow_status->label()}] state.",
+                'workflow' => "Marks cannot be edited while the class is in [{$offering->marks_workflow_status->label()}] state.",
             ]);
         }
 
@@ -68,7 +68,7 @@ final class SaveOfferingMarksAction
             $enrollmentId = (int) $entry['enrollment_id'];
             $enrollment = $roster->get($enrollmentId);
             if ($enrollment === null) {
-                $validationErrors["entries.{$index}.enrollment_id"] = "Enrollment [{$enrollmentId}] does not belong to this offering roster.";
+                $validationErrors["entries.{$index}.enrollment_id"] = "Enrollment [{$enrollmentId}] does not belong to this class roster.";
 
                 continue;
             }

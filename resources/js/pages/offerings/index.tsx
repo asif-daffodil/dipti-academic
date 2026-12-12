@@ -145,13 +145,11 @@ export default function OfferingsIndex({
 
     return (
         <>
-            <Head title="Course Offerings" />
+            <Head title="Classes" />
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-semibold">
-                            Course Offerings
-                        </h1>
+                        <h1 className="text-2xl font-semibold">Classes</h1>
                         <p className="text-sm text-muted-foreground">
                             Batch × Subject × Semester × Teacher assignments and
                             grading workflows.
@@ -159,7 +157,7 @@ export default function OfferingsIndex({
                     </div>
                     {canManage && (
                         <Button onClick={() => setDialogOpen(true)}>
-                            <Plus className="mr-2 h-4 w-4" /> New Offering
+                            <Plus className="mr-2 h-4 w-4" /> New Class
                         </Button>
                     )}
                 </div>
@@ -279,7 +277,7 @@ export default function OfferingsIndex({
                 <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                     <DialogContent className="max-w-xl">
                         <DialogHeader>
-                            <DialogTitle>Create Course Offering</DialogTitle>
+                            <DialogTitle>Create Class</DialogTitle>
                             <DialogDescription>
                                 Assign batch, subject, semester, instructor, and
                                 scheme.
@@ -433,7 +431,7 @@ export default function OfferingsIndex({
                                 </div>
                             </div>
                             <DialogFooter>
-                                <Button type="submit">Create Offering</Button>
+                                <Button type="submit">Create Class</Button>
                             </DialogFooter>
                         </form>
                     </DialogContent>
@@ -444,5 +442,5 @@ export default function OfferingsIndex({
 }
 
 OfferingsIndex.layout = {
-    breadcrumbs: [{ title: 'Offerings', href: offeringsIndex() }],
+    breadcrumbs: [{ title: 'Classes', href: offeringsIndex() }],
 };

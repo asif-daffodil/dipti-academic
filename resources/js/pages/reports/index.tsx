@@ -352,7 +352,7 @@ export default function ReportsIndex({
                             </div>
 
                             <div className="space-y-1">
-                                <Label className="text-xs">Offering</Label>
+                                <Label className="text-xs">Class</Label>
                                 <Select
                                     value={offeringId}
                                     onValueChange={setOfferingId}
@@ -362,7 +362,7 @@ export default function ReportsIndex({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">
-                                            All Offerings
+                                            All Classes
                                         </SelectItem>
                                         {filterOptions.offerings.map((o) => (
                                             <SelectItem
@@ -545,7 +545,7 @@ export default function ReportsIndex({
                         <Card>
                             {report.class_sheet === null ? (
                                 <CardContent className="py-10 text-center text-muted-foreground">
-                                    No class offerings matched your filters.
+                                    No classes matched your filters.
                                 </CardContent>
                             ) : (
                                 <>
@@ -910,7 +910,7 @@ export default function ReportsIndex({
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>Student</TableHead>
-                                            <TableHead>Offering</TableHead>
+                                            <TableHead>Class</TableHead>
                                             <TableHead>Max Streak</TableHead>
                                             <TableHead>Trailing</TableHead>
                                             <TableHead>Dates</TableHead>
@@ -1018,7 +1018,7 @@ export default function ReportsIndex({
                                         <TableRow>
                                             <TableHead>Period</TableHead>
                                             <TableHead>Student</TableHead>
-                                            <TableHead>Offering</TableHead>
+                                            <TableHead>Class</TableHead>
                                             <TableHead>Absent Count</TableHead>
                                             <TableHead>Absent Dates</TableHead>
                                             <TableHead>
@@ -1110,7 +1110,7 @@ export default function ReportsIndex({
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>Offering</TableHead>
+                                            <TableHead>Class</TableHead>
                                             <TableHead>Teacher</TableHead>
                                             <TableHead>Month</TableHead>
                                             <TableHead>Due Date</TableHead>

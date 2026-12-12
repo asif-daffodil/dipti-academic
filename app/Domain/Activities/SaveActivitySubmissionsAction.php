@@ -52,7 +52,7 @@ final class SaveActivitySubmissionsAction
         foreach ($entries as $index => $entry) {
             $enrollmentId = (int) $entry['enrollment_id'];
             if (! $roster->has($enrollmentId)) {
-                $validationErrors["entries.{$index}.enrollment_id"] = "Enrollment [{$enrollmentId}] does not belong to this offering roster.";
+                $validationErrors["entries.{$index}.enrollment_id"] = "Enrollment [{$enrollmentId}] does not belong to this class roster.";
 
                 continue;
             }

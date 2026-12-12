@@ -67,7 +67,7 @@ final class AttendanceReportExporter
 
         $sheets[] = $this->buildSimpleWorksheet(
             'Consecutive Absences',
-            ['Student ID', 'Name', 'Offering', 'Max Consecutive', 'Current Trailing', 'Last Absent Date', 'Absent Dates', 'Follow-Up Case'],
+            ['Student ID', 'Name', 'Class', 'Max Consecutive', 'Current Trailing', 'Last Absent Date', 'Absent Dates', 'Follow-Up Case'],
             array_values(array_map(static fn (array $r): array => [
                 $r['student_code'],
                 $r['student_name'],
@@ -82,7 +82,7 @@ final class AttendanceReportExporter
 
         $sheets[] = $this->buildSimpleWorksheet(
             'Submission Compliance',
-            ['Offering', 'Teacher', 'Shift', 'Month', 'Due Date', 'Status', 'Late', 'Days Late', 'Compliance'],
+            ['Class', 'Teacher', 'Shift', 'Month', 'Due Date', 'Status', 'Late', 'Days Late', 'Compliance'],
             array_values(array_map(static fn (array $r): array => [
                 $r['offering_label'],
                 $r['teacher_name'],
@@ -244,7 +244,7 @@ final class AttendanceReportExporter
             $sections[] = [
                 'title' => 'Teacher Monthly Accounts Submission Compliance',
                 'columns' => [
-                    ['label' => 'Offering', 'width' => 30.0, 'align' => 'left'],
+                    ['label' => 'Class', 'width' => 30.0, 'align' => 'left'],
                     ['label' => 'Teacher', 'width' => 24.0, 'align' => 'left'],
                     ['label' => 'Month', 'width' => 12.0, 'align' => 'center'],
                     ['label' => 'Due Date', 'width' => 14.0, 'align' => 'center'],

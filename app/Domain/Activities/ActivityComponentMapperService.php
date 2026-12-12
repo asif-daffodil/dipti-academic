@@ -338,7 +338,7 @@ final class ActivityComponentMapperService
 
         AuditContext::run(
             sprintf(
-                'Teacher confirmed activity mapping to [%s] (%s) for offering #%d',
+                'Teacher confirmed activity mapping to [%s] (%s) for class #%d',
                 $preview['component_label'],
                 implode(',', $preview['activity_types']),
                 $offering->id,

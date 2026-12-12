@@ -193,5 +193,5 @@ export default function OfferingsShow({ offering }: OfferingShowProps) {
 }
 
 OfferingsShow.layout = {
-    breadcrumbs: [{ title: 'Offerings', href: offeringsIndex() }],
+    breadcrumbs: [{ title: 'Classes', href: offeringsIndex() }],
 };

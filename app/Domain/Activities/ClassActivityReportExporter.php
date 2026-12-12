@@ -27,7 +27,7 @@ final class ClassActivityReportExporter
         $sheets = [
             $this->buildWorksheet(
                 'Activities Summary',
-                ['Offering', 'Type', 'Activity Title', 'Due Date', 'Max Marks', 'Targets', 'Completed', 'Graded', 'Late', 'Missing/ANS', 'Completion %', 'Avg Marks', 'Avg %'],
+                ['Class', 'Type', 'Activity Title', 'Due Date', 'Max Marks', 'Targets', 'Completed', 'Graded', 'Late', 'Missing/ANS', 'Completion %', 'Avg Marks', 'Avg %'],
                 array_values(array_map(static fn (array $r): array => [
                     (string) $r['offering_label'],
                     (string) $r['type_label'],
@@ -46,7 +46,7 @@ final class ClassActivityReportExporter
                 [
                     'DIPTI — Class Activity & Participation Report',
                     sprintf(
-                        'Offerings: %d | Activities: %d | Completion: %s%% | Avg Score: %s%% | Participation: %s%% | At-Risk: %d',
+                        'Classes: %d | Activities: %d | Completion: %s%% | Avg Score: %s%% | Participation: %s%% | At-Risk: %d',
                         (int) ($summary['offerings_count'] ?? 0),
                         (int) ($summary['activities_count'] ?? 0),
                         (string) ($summary['overall_completion_rate'] ?? 0),
@@ -58,7 +58,7 @@ final class ClassActivityReportExporter
             ),
             $this->buildWorksheet(
                 'Student Participation',
-                ['Student ID', 'Name', 'Program', 'Batch', 'Offering', 'Total Act.', 'Completed', 'Late', 'Missing', 'ANS', 'Completion %', 'Marks Earned', 'Marks Max', 'Activity Avg %', 'Attendance %', 'Participation %', 'Risk Flag'],
+                ['Student ID', 'Name', 'Program', 'Batch', 'Class', 'Total Act.', 'Completed', 'Late', 'Missing', 'ANS', 'Completion %', 'Marks Earned', 'Marks Max', 'Activity Avg %', 'Attendance %', 'Participation %', 'Risk Flag'],
                 array_values(array_map(static fn (array $r): array => [
                     (string) $r['student_code'],
                     (string) $r['student_name'],
@@ -81,7 +81,7 @@ final class ClassActivityReportExporter
             ),
             $this->buildWorksheet(
                 'Late & Missing List',
-                ['Student ID', 'Name', 'Batch', 'Offering', 'Type', 'Activity Title', 'Due Date', 'Status', 'Submitted At'],
+                ['Student ID', 'Name', 'Batch', 'Class', 'Type', 'Activity Title', 'Due Date', 'Status', 'Submitted At'],
                 array_values(array_map(static fn (array $r): array => [
                     (string) $r['student_code'],
                     (string) $r['student_name'],
@@ -119,7 +119,7 @@ final class ClassActivityReportExporter
             [
                 'title' => 'Activity & Participation Overview',
                 'items' => [
-                    ['label' => 'Offerings', 'value' => (string) ($summary['offerings_count'] ?? 0)],
+                    ['label' => 'Classes', 'value' => (string) ($summary['offerings_count'] ?? 0)],
                     ['label' => 'Activities', 'value' => (string) ($summary['activities_count'] ?? 0)],
                     ['label' => 'Completion Rate', 'value' => ($summary['overall_completion_rate'] ?? 0).'%'],
                     ['label' => 'Avg Activity Score', 'value' => ($summary['average_marks_percent'] ?? 0).'%'],
@@ -147,7 +147,7 @@ final class ClassActivityReportExporter
             $sections[] = [
                 'title' => 'Activity Breakdown & Completion Rate',
                 'columns' => [
-                    ['label' => 'Offering', 'width' => 22.0, 'align' => 'left'],
+                    ['label' => 'Class', 'width' => 22.0, 'align' => 'left'],
                     ['label' => 'Type', 'width' => 11.0, 'align' => 'center'],
                     ['label' => 'Activity Title', 'width' => 21.0, 'align' => 'left'],
                     ['label' => 'Due Date', 'width' => 13.0, 'align' => 'center'],
@@ -184,7 +184,7 @@ final class ClassActivityReportExporter
                 'columns' => [
                     ['label' => 'Student ID', 'width' => 14.0, 'align' => 'left'],
                     ['label' => 'Name', 'width' => 17.0, 'align' => 'left'],
-                    ['label' => 'Offering', 'width' => 20.0, 'align' => 'left'],
+                    ['label' => 'Class', 'width' => 20.0, 'align' => 'left'],
                     ['label' => 'Activities', 'width' => 12.0, 'align' => 'center'],
                     ['label' => 'Avg Score', 'width' => 12.0, 'align' => 'center'],
                     ['label' => 'Att %', 'width' => 7.0, 'align' => 'center'],
@@ -213,7 +213,7 @@ final class ClassActivityReportExporter
                 'columns' => [
                     ['label' => 'Student ID', 'width' => 14.0, 'align' => 'left'],
                     ['label' => 'Name', 'width' => 18.0, 'align' => 'left'],
-                    ['label' => 'Offering', 'width' => 22.0, 'align' => 'left'],
+                    ['label' => 'Class', 'width' => 22.0, 'align' => 'left'],
                     ['label' => 'Type', 'width' => 12.0, 'align' => 'center'],
                     ['label' => 'Activity Title', 'width' => 22.0, 'align' => 'left'],
                     ['label' => 'Due Date', 'width' => 14.0, 'align' => 'center'],

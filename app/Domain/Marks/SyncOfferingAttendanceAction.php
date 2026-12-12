@@ -35,7 +35,7 @@ final class SyncOfferingAttendanceAction
         $scheme = $offering->resolveEffectiveScheme();
         if (! $scheme instanceof AssessmentScheme) {
             throw ValidationException::withMessages([
-                'assessment_scheme_id' => 'Offering does not have a valid assessment scheme.',
+                'assessment_scheme_id' => 'Class does not have a valid assessment scheme.',
             ]);
         }
 
