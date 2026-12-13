@@ -14,6 +14,7 @@ use App\Enums\ResultRunStatus;
 use App\Http\Controllers\Concerns\RespondsWithSheets;
 use App\Models\Batch;
 use App\Models\Offering;
+use App\Models\Program;
 use App\Models\PublishedResultSnapshot;
 use App\Models\ResultRun;
 use App\Models\Semester;
@@ -45,16 +46,20 @@ class ClassResultController extends Controller
             ?? Batch::query()->whereHas('offerings')->orderByDesc('batch_number')->first()
             ?? $batches->first();
         $semester = $this->semester($request);
+        $programs = $batch !== null ? $this->programsOf($batch) : new Collection;
+        $program = $request->has('program_id') ? $this->program($request) : $programs->first();
 
         return Inertia::render('results/index', [
             'batches' => $batches,
             'semesters' => Semester::query()->orderBy('sequence_order')->get(['id', 'name']),
+            'programs' => $programs,
             'filters' => [
                 'batch_id' => $batch?->id,
+                'program_id' => $program?->id,
                 'semester_id' => $semester?->id,
             ],
-            'result' => $batch !== null ? $builder->build($batch, $semester) : null,
-            'published' => $batch !== null && $semester !== null ? $this->publishedSnapshot($batch, $semester) : null,
+            'result' => $batch !== null ? $builder->build($batch, $semester, $program) : null,
+            'published' => $batch !== null && $semester !== null ? $this->publishedSnapshot($batch, $semester, $program) : null,
             'abilities' => [
                 'canImport' => Gate::allows('generate', ResultRun::class),
                 'canPublish' => Gate::allows('publish', new ResultRun),
@@ -65,7 +70,7 @@ class ClassResultController extends Controller
     public function export(Request $request, BatchResultSheetBuilder $builder): Response
     {
         Gate::authorize('viewAny', ResultRun::class);
-        $document = $builder->document($this->batch($request), $this->semester($request));
+        $document = $builder->document($this->batch($request), $this->semester($request), $this->program($request));
 
         return $this->xlsxDownload($document->name, $document);
     }
@@ -74,7 +79,7 @@ class ClassResultController extends Controller
     {
         Gate::authorize('viewAny', ResultRun::class);
 
-        return $this->printPage($builder->document($this->batch($request), $this->semester($request)));
+        return $this->printPage($builder->document($this->batch($request), $this->semester($request), $this->program($request)));
     }
 
     /**
@@ -88,7 +93,7 @@ class ClassResultController extends Controller
     ): Response|RedirectResponse {
         Gate::authorize('generate', ResultRun::class);
         $batch = $this->batch($request);
-        $open = $this->openClasses($builder, $batch, $this->semester($request));
+        $open = $this->openClasses($builder, $batch, $this->semester($request), $this->program($request));
 
         if ($open->isEmpty()) {
             return back()->with('error', 'Every Final sheet of this result is already submitted, so there is nothing to fill in.');
@@ -116,7 +121,7 @@ class ClassResultController extends Controller
         /** @var User $user */
         $user = $request->user();
         $result = $action->executeWorkbook(
-            $this->openClasses($builder, $this->batch($request), $this->semester($request)),
+            $this->openClasses($builder, $this->batch($request), $this->semester($request), $this->program($request)),
             $user,
             $request->file('file')->getRealPath(),
         );
@@ -137,11 +142,13 @@ class ClassResultController extends Controller
         $data = $request->validate([
             'batch_id' => ['required', 'integer', 'exists:batches,id'],
             'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'program_id' => ['nullable', 'integer', 'exists:programs,id'],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
         $batch = $this->batch($request);
         $semester = $this->semester($request);
-        $classes = $builder->classes($batch, $semester);
+        $program = $this->program($request);
+        $classes = $builder->classes($batch, $semester, $program);
 
         if ($classes->isEmpty() || $classes->contains(
             static fn (Offering $class): bool => ! $class->marks_workflow_status->isApprovedForResults(),
@@ -151,12 +158,20 @@ class ClassResultController extends Controller
             ]);
         }
 
+        $missing = $builder->build($batch, $semester, $program)['missing'];
+        if ($missing !== []) {
+            throw ValidationException::withMessages([
+                'publish' => 'These subjects of the course have no class yet: '.implode(', ', array_column($missing, 'subject')).'.',
+            ]);
+        }
+
         /** @var User $user */
         $user = $request->user();
-        DB::transaction(function () use ($batch, $semester, $user, $data, $generate, $publish): void {
+        DB::transaction(function () use ($batch, $semester, $program, $user, $data, $generate, $publish): void {
             $run = ResultRun::query()->create([
                 'batch_id' => $batch->id,
                 'semester_id' => $semester?->id,
+                'program_id' => $program?->id,
                 'assessment_type' => OfferingAssessmentType::Final,
                 'status' => ResultRunStatus::Pending,
                 'generated_by' => $user->id,
@@ -164,7 +179,7 @@ class ClassResultController extends Controller
             $publish->execute($generate->execute($run), $user, $data['reason'] ?? null);
         });
 
-        return back()->with('success', "{$batch->label} {$semester?->name} result published.");
+        return back()->with('success', trim("{$batch->label} {$program?->code}")." {$semester?->name} result published.");
     }
 
     private function batch(Request $request): Batch
@@ -179,12 +194,36 @@ class ClassResultController extends Controller
             : null;
     }
 
+    private function program(Request $request): ?Program
+    {
+        return $request->integer('program_id') > 0
+            ? Program::query()->findOrFail($request->integer('program_id'))
+            : null;
+    }
+
+    /**
+     * Courses with students in the batch, the ones that already have their own classes first.
+     *
+     * @return Collection<int, Program>
+     */
+    private function programsOf(Batch $batch): Collection
+    {
+        return Program::query()
+            ->whereHas('enrollments', fn ($enrollments) => $enrollments->where('batch_id', $batch->id)->whereHas('student'))
+            ->withCount(['offerings' => fn ($classes) => $classes->main()->where('batch_id', $batch->id)])
+            ->orderByRaw('offerings_count > 0 desc')
+            ->orderBy('code')
+            ->get()
+            ->map(static fn (Program $program): Program => $program->setVisible(['id', 'code', 'name']))
+            ->toBase();
+    }
+
     /**
      * @return Collection<int, Offering>
      */
-    private function openClasses(BatchResultSheetBuilder $builder, Batch $batch, ?Semester $semester): Collection
+    private function openClasses(BatchResultSheetBuilder $builder, Batch $batch, ?Semester $semester, ?Program $program): Collection
     {
-        return $builder->classes($batch, $semester)
+        return $builder->classes($batch, $semester, $program)
             ->filter(static fn (Offering $class): bool => $class->marks_workflow_status === MarksWorkflowStatus::Draft)
             ->values()
             ->toBase();
@@ -193,12 +232,12 @@ class ClassResultController extends Controller
     /**
      * @return array{id: int, version: int, published_at: string}|null
      */
-    private function publishedSnapshot(Batch $batch, Semester $semester): ?array
+    private function publishedSnapshot(Batch $batch, Semester $semester, ?Program $program): ?array
     {
         $snapshot = PublishedResultSnapshot::query()
             ->where('batch_id', $batch->id)
             ->where('semester_id', $semester->id)
-            ->whereNull('program_id')
+            ->where('program_id', $program?->id)
             ->where('assessment_type', OfferingAssessmentType::Final->value)
             ->where('is_current', true)
             ->first();

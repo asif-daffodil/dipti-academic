@@ -130,6 +130,19 @@ class Offering extends Model
     }
 
     /**
+     * Limit to classes the students of one course attend, including classes for the whole batch.
+     *
+     * @param  Builder<Offering>  $query
+     * @return Builder<Offering>
+     */
+    public function scopeForProgram(Builder $query, Program $program): Builder
+    {
+        return $query->where(fn (Builder $inner) => $inner
+            ->whereDoesntHave('programs')
+            ->orWhereHas('programs', fn (Builder $programs) => $programs->whereKey($program->id)));
+    }
+
+    /**
      * Limit a teacher to their own classes; every other role sees all of them.
      *
      * @param  Builder<Offering>  $query

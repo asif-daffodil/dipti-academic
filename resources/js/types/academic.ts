@@ -20,6 +20,7 @@ export type ProgramRecord = {
     has_tracks: boolean;
     is_active: boolean;
     tracks?: TrackRecord[];
+    program_subjects_count?: number;
 };
 
 export type SubjectRecord = {

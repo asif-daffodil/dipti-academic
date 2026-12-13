@@ -529,7 +529,7 @@ export default function InstituteSettings({
                                             }
                                         />
                                         <span>
-                                            Require completed program enrollment
+                                            Require completed course enrollment
                                         </span>
                                     </label>
 

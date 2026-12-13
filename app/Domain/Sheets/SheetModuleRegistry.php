@@ -10,6 +10,7 @@ final class SheetModuleRegistry
     private const array MODULES = [
         'batches' => BatchesSheet::class,
         'classes' => ClassesSheet::class,
+        'course-subjects' => CourseSubjectsSheet::class,
         'programs' => ProgramsSheet::class,
         'semesters' => SemestersSheet::class,
         'students' => StudentsSheet::class,

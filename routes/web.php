@@ -8,6 +8,7 @@ use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CertificateVerificationController;
 use App\Http\Controllers\ClassActivityController;
 use App\Http\Controllers\ClassActivityReportController;
+use App\Http\Controllers\ClassPlanController;
 use App\Http\Controllers\ClassResultController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnrollmentController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\OfferingMarksController;
 use App\Http\Controllers\OfferingTabulationController;
 use App\Http\Controllers\PerformanceController;
 use App\Http\Controllers\ProgramController;
+use App\Http\Controllers\ProgramSubjectController;
 use App\Http\Controllers\PublishedResultSnapshotController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ResultRunController;
@@ -64,7 +66,10 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::patch('teachers/{teacher}', [TeacherController::class, 'update'])->name('teachers.update');
 
     // M1 Catalog & Roster
-    Route::resource('programs', ProgramController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('programs', ProgramController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+    Route::post('programs/{program}/subjects', [ProgramSubjectController::class, 'store'])->name('programs.subjects.store');
+    Route::delete('programs/{program}/subjects/{programSubject}', [ProgramSubjectController::class, 'destroy'])
+        ->name('programs.subjects.destroy');
     Route::resource('tracks', TrackController::class)->only(['store', 'update', 'destroy']);
     Route::resource('subjects', SubjectController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('batches', BatchController::class)->only(['index', 'store', 'update', 'destroy']);
@@ -81,6 +86,10 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->names('offerings')
         ->parameters(['classes' => 'offering']);
     Route::get('classes/{offering}/mid', [OfferingController::class, 'mid'])->name('offerings.mid');
+
+    // Batch, course, then a teacher for each subject
+    Route::get('class-plan', [ClassPlanController::class, 'index'])->name('class-plan.index');
+    Route::post('class-plan', [ClassPlanController::class, 'store'])->name('class-plan.store');
 
     // Addresses used before the menu was simplified
     Route::redirect('offerings', '/classes');

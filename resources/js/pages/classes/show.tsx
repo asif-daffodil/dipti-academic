@@ -76,7 +76,7 @@ export default function ClassShow({
                                     <Th className="w-12 text-center">SL</Th>
                                     <Th>ID</Th>
                                     <Th>Name</Th>
-                                    <Th>Program</Th>
+                                    <Th>Course</Th>
                                     <Th>Phone</Th>
                                     <Th>Status</Th>
                                 </>

@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Offerings\ClassPlanBuilder;
 use App\Enums\ProgramCredentialType;
 use App\Http\Requests\StoreProgramRequest;
 use App\Http\Requests\UpdateProgramRequest;
 use App\Models\Program;
+use App\Models\ProgramSubject;
+use App\Models\Semester;
+use App\Models\Subject;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,6 +27,7 @@ class ProgramController extends Controller
 
         $programs = Program::query()
             ->with(['tracks' => fn ($q) => $q->orderBy('code')])
+            ->withCount('programSubjects')
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(fn ($sub) => $sub
                     ->where('code', 'like', "%{$search}%")
@@ -45,18 +50,39 @@ class ProgramController extends Controller
         ]);
     }
 
+    /**
+     * One course with its subjects by semester.
+     */
+    public function show(Program $program, ClassPlanBuilder $planBuilder): Response
+    {
+        Gate::authorize('view', $program);
+
+        return Inertia::render('programs/show', [
+            'program' => $program->only(['id', 'code', 'name']),
+            'subjects' => $planBuilder->subjects($program)->map(static fn (ProgramSubject $item): array => [
+                'id' => $item->id,
+                'subject_id' => $item->subject_id,
+                'semester_id' => $item->semester_id,
+                'code' => $item->subject->code,
+                'name' => $item->subject->name,
+            ]),
+            'semesters' => Semester::query()->orderBy('sequence_order')->get(['id', 'name']),
+            'subjectOptions' => Subject::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
+        ]);
+    }
+
     public function store(StoreProgramRequest $request): RedirectResponse
     {
         Program::query()->create($request->validated());
 
-        return back()->with('success', 'Program created successfully.');
+        return back()->with('success', 'Course created successfully.');
     }
 
     public function update(UpdateProgramRequest $request, Program $program): RedirectResponse
     {
         $program->update($request->validated());
 
-        return back()->with('success', 'Program updated successfully.');
+        return back()->with('success', 'Course updated successfully.');
     }
 
     public function destroy(Program $program): RedirectResponse
@@ -64,6 +90,6 @@ class ProgramController extends Controller
         Gate::authorize('delete', $program);
         $program->delete();
 
-        return back()->with('success', 'Program deleted successfully.');
+        return back()->with('success', 'Course deleted successfully.');
     }
 }

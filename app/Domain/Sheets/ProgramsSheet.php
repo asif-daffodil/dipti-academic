@@ -11,14 +11,14 @@ final class ProgramsSheet extends SheetModule
 {
     public function title(): string
     {
-        return 'Programs';
+        return 'Courses';
     }
 
     public function columns(): array
     {
         return [
-            ['key' => 'code', 'label' => 'Program Code', 'required' => true],
-            ['key' => 'name', 'label' => 'Program Name', 'required' => true],
+            ['key' => 'code', 'label' => 'Course Code', 'required' => true],
+            ['key' => 'name', 'label' => 'Course Name', 'required' => true],
             ['key' => 'credential_type', 'label' => 'Type'],
             ['key' => 'duration_months', 'label' => 'Duration (Months)', 'align' => 'center'],
         ];

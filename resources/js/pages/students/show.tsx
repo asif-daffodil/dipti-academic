@@ -106,7 +106,7 @@ export default function StudentsShow({
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Program</TableHead>
+                                    <TableHead>Course</TableHead>
                                     <TableHead>Batch</TableHead>
                                     <TableHead>Mode / Accounts</TableHead>
                                     <TableHead>Status</TableHead>

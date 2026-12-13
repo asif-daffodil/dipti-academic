@@ -1,5 +1,5 @@
-import { Head, useForm } from '@inertiajs/react';
-import { Pencil, Plus } from 'lucide-react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { Pencil, Plus, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable, EmptyState, Td, Th } from '@/components/data-table';
 import InputError from '@/components/input-error';
@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { index as classPlan } from '@/routes/class-plan';
 import {
     demo as sheetDemo,
     exportMethod as sheetExport,
@@ -71,9 +72,20 @@ export default function TeachersIndex({
                         printUrl={sheetPrint.url('teachers')}
                     >
                         {canManage && (
-                            <Button size="sm" onClick={() => setEditing('new')}>
-                                <Plus /> New teacher
-                            </Button>
+                            <>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setEditing('new')}
+                                >
+                                    <Plus /> New teacher
+                                </Button>
+                                <Button asChild size="sm">
+                                    <Link href={classPlan()}>
+                                        <UserCheck /> Assign teachers
+                                    </Link>
+                                </Button>
+                            </>
                         )}
                     </SheetTools>
                 </div>

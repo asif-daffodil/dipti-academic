@@ -33,8 +33,8 @@ export function SetupHeader({
 
     const tabs = [
         { title: 'Batches', href: batchesIndex.url() },
+        { title: 'Courses', href: programsIndex.url() },
         { title: 'Subjects', href: subjectsIndex.url() },
-        { title: 'Programs', href: programsIndex.url() },
         { title: 'Semesters', href: semestersIndex.url() },
         ...(auth.can?.manageSettings
             ? [{ title: 'Institute', href: instituteEdit.url() }]
@@ -49,7 +49,7 @@ export function SetupHeader({
                     <SheetTools
                         demoUrl={canImport ? sheetDemo.url(module) : null}
                         importUrl={canImport ? sheetImport.url(module) : null}
-                        importTitle={`Import ${module}`}
+                        importTitle={`Import ${title.toLowerCase()}`}
                         exportUrl={sheetExport.url(module)}
                         printUrl={sheetPrint.url(module)}
                     >

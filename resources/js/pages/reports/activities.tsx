@@ -215,7 +215,7 @@ export default function ActivityReportsIndex({
                             className="grid gap-4 md:grid-cols-3 lg:grid-cols-6"
                         >
                             <div className="space-y-1">
-                                <Label>Program</Label>
+                                <Label>Course</Label>
                                 <Select
                                     value={filters.program_id || 'all'}
                                     onValueChange={(v) =>
@@ -226,7 +226,7 @@ export default function ActivityReportsIndex({
                                     }
                                 >
                                     <SelectTrigger>
-                                        <SelectValue placeholder="All Programs" />
+                                        <SelectValue placeholder="All courses" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="all">

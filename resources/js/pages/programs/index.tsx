@@ -1,4 +1,4 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { SetupHeader } from '@/components/setup-header';
@@ -34,6 +34,7 @@ import {
 import {
     destroy as destroyProgram,
     index as programsIndex,
+    show as showProgram,
     store as storeProgram,
     update as updateProgram,
 } from '@/routes/programs';
@@ -140,12 +141,12 @@ export default function ProgramsIndex({
 
     return (
         <>
-            <Head title="Programs & Tracks" />
+            <Head title="Courses" />
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                <SetupHeader title="Programs and tracks" module="programs">
+                <SetupHeader title="Courses" module="programs">
                     {canManage && (
                         <Button size="sm" onClick={openCreate}>
-                            <Plus /> New program
+                            <Plus /> New course
                         </Button>
                     )}
                 </SetupHeader>
@@ -189,7 +190,8 @@ export default function ProgramsIndex({
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Code</TableHead>
-                                    <TableHead>Program Name</TableHead>
+                                    <TableHead>Course name</TableHead>
+                                    <TableHead>Subjects</TableHead>
                                     <TableHead>Type</TableHead>
                                     <TableHead>Tracks</TableHead>
                                     <TableHead>Status</TableHead>
@@ -205,6 +207,23 @@ export default function ProgramsIndex({
                                             {program.code}
                                         </TableCell>
                                         <TableCell>{program.name}</TableCell>
+                                        <TableCell>
+                                            <Button
+                                                asChild
+                                                size="sm"
+                                                variant="outline"
+                                            >
+                                                <Link
+                                                    href={showProgram(
+                                                        program.id,
+                                                    )}
+                                                >
+                                                    {program.program_subjects_count
+                                                        ? `${program.program_subjects_count} subjects`
+                                                        : 'Add subjects'}
+                                                </Link>
+                                            </Button>
+                                        </TableCell>
                                         <TableCell>
                                             <Badge variant="outline">
                                                 {program.credential_type}
@@ -314,10 +333,11 @@ export default function ProgramsIndex({
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle>
-                                {editing ? 'Edit Program' : 'Create Program'}
+                                {editing ? 'Edit course' : 'New course'}
                             </DialogTitle>
                             <DialogDescription>
-                                Enter program details.
+                                For example DSE, Diploma in Software
+                                Engineering.
                             </DialogDescription>
                         </DialogHeader>
                         <form onSubmit={submitProgram} className="space-y-4">
@@ -420,7 +440,7 @@ export default function ProgramsIndex({
                                     type="submit"
                                     disabled={form.processing}
                                 >
-                                    Save Program
+                                    Save course
                                 </Button>
                             </DialogFooter>
                         </form>
@@ -489,5 +509,5 @@ export default function ProgramsIndex({
 }
 
 ProgramsIndex.layout = {
-    breadcrumbs: [{ title: 'Programs & Tracks', href: programsIndex() }],
+    breadcrumbs: [{ title: 'Courses', href: programsIndex() }],
 };

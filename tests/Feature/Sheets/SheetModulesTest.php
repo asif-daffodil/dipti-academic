@@ -42,6 +42,7 @@ test('every list offers a demo sheet that imports as it is, an excel export and 
 })->with([
     'batches' => ['batches', []],
     'programs' => ['programs', []],
+    'course subjects' => ['course-subjects', []],
     'semesters' => ['semesters', []],
     'subjects' => ['subjects', []],
     'teachers' => ['teachers', ['password' => 'Start-Here-2026!']],

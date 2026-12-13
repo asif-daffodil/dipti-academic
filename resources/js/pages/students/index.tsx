@@ -190,7 +190,7 @@ export default function StudentsIndex({
                                     <Th>ID</Th>
                                     <Th>Name</Th>
                                     <Th>Batch</Th>
-                                    <Th>Program</Th>
+                                    <Th>Course</Th>
                                     <Th>Phone</Th>
                                     <Th>Status</Th>
                                     <Th>
@@ -369,7 +369,7 @@ function StudentForm({
                     <DialogDescription>
                         {student
                             ? 'To move a student to another batch, use More, then Batch transfer.'
-                            : 'The student joins every class of the chosen batch.'}
+                            : 'The student joins every class of the chosen batch and course.'}
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={submit} className="space-y-4">
@@ -407,7 +407,7 @@ function StudentForm({
                                     error={form.errors.batch_id}
                                 />
                                 <SelectField
-                                    label="Program"
+                                    label="Course"
                                     placeholder="Choose…"
                                     required
                                     value={form.data.program_id}

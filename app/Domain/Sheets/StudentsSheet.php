@@ -39,7 +39,7 @@ final class StudentsSheet extends SheetModule
             ['key' => 'name', 'label' => 'Student Name', 'required' => true],
             ['key' => 'phone', 'label' => 'Cell no'],
             ['key' => 'email', 'label' => 'Email'],
-            ['key' => 'program', 'label' => 'Program'],
+            ['key' => 'program', 'label' => 'Course'],
             ['key' => 'batch', 'label' => 'Batch', 'align' => 'center'],
             ['key' => 'status', 'label' => 'Class Status', 'align' => 'center'],
         ];

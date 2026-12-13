@@ -2,12 +2,15 @@
 
 namespace App\Domain\Results;
 
+use App\Domain\Offerings\ClassPlanBuilder;
 use App\Domain\Sheets\SheetDocument;
 use App\Enums\OfferingAssessmentType;
 use App\Models\Batch;
 use App\Models\Enrollment;
 use App\Models\InstituteSetting;
 use App\Models\Offering;
+use App\Models\Program;
+use App\Models\ProgramSubject;
 use App\Models\Semester;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -19,6 +22,7 @@ final class BatchResultSheetBuilder
 {
     public function __construct(
         private readonly BatchResultCalculator $calculator,
+        private readonly ClassPlanBuilder $planBuilder,
     ) {}
 
     /**
@@ -26,13 +30,14 @@ final class BatchResultSheetBuilder
      *     title: string,
      *     subjects: list<array{offering_id: int, code: string, name: string, semester: string}>,
      *     rows: list<array{student_id: int, student_code: string, student_name: string, cells: list<array{total: float|null, grade: string}>, grand_total: float, average: float, grade: string, status: string, reasons: list<string>}>,
+     *     missing: list<array{subject: string, semester: string}>,
      *     pending: list<array{offering_id: int, subject: string, semester: string, teacher: string, status: string, label: string}>,
      *     summary: array{students: int, passed: int, failed: int, other: int}
      * }
      */
-    public function build(Batch $batch, ?Semester $semester): array
+    public function build(Batch $batch, ?Semester $semester, ?Program $program = null): array
     {
-        $classes = $this->classes($batch, $semester);
+        $classes = $this->classes($batch, $semester, $program);
         $accepted = $classes->filter(
             static fn (Offering $class): bool => $class->marks_workflow_status->isApprovedForResults(),
         )->values();
@@ -42,6 +47,7 @@ final class BatchResultSheetBuilder
             ->with('student')
             ->whereHas('student')
             ->where('enrollments.batch_id', $batch->id)
+            ->when($program !== null, fn ($query) => $query->where('enrollments.program_id', $program->id))
             ->join('students', 'students.id', '=', 'enrollments.student_id')
             ->orderBy('students.student_code')
             ->select('enrollments.*')
@@ -81,6 +87,7 @@ final class BatchResultSheetBuilder
                 'semester' => $class->semester->name,
             ])->all()),
             'rows' => $rows,
+            'missing' => $this->missingSubjects($classes, $semester, $program),
             'pending' => array_values($classes->reject(
                 static fn (Offering $class): bool => $class->marks_workflow_status->isApprovedForResults(),
             )->map(static fn (Offering $class): array => [
@@ -100,9 +107,9 @@ final class BatchResultSheetBuilder
         ];
     }
 
-    public function document(Batch $batch, ?Semester $semester): SheetDocument
+    public function document(Batch $batch, ?Semester $semester, ?Program $program = null): SheetDocument
     {
-        $result = $this->build($batch, $semester);
+        $result = $this->build($batch, $semester, $program);
 
         $columns = [['label' => 'SL', 'align' => 'center'], ['label' => 'STUDENT ID', 'align' => 'center'], ['label' => 'STUDENT NAME']];
         $groups = [['label' => '', 'span' => 3]];
@@ -135,9 +142,18 @@ final class BatchResultSheetBuilder
             $notes[] = 'PROVISIONAL: these sheets are not accepted yet: '.implode(', ', array_column($result['pending'], 'subject')).'.';
         }
 
+        if ($result['missing'] !== []) {
+            $notes[] = 'PROVISIONAL: these subjects have no class yet: '.implode(', ', array_column($result['missing'], 'subject')).'.';
+        }
+
         return new SheetDocument(
-            name: "{$batch->label} {$result['title']}",
-            titles: [InstituteSetting::current()->institute_name, $result['title'], "Batch: {$batch->batch_number}"],
+            name: trim("{$batch->label} {$program?->code}")." {$result['title']}",
+            titles: array_values(array_filter([
+                InstituteSetting::current()->institute_name,
+                $result['title'],
+                $program !== null ? "Course: {$program->name} ({$program->code})" : null,
+                "Batch: {$batch->batch_number}",
+            ])),
             columns: $columns,
             rows: $rows,
             groups: $groups,
@@ -150,18 +166,41 @@ final class BatchResultSheetBuilder
     /**
      * @return Collection<int, Offering>
      */
-    public function classes(Batch $batch, ?Semester $semester): Collection
+    public function classes(Batch $batch, ?Semester $semester, ?Program $program = null): Collection
     {
         return Offering::query()
             ->main()
             ->with(['subject', 'semester', 'teacher', 'batch', 'assessmentScheme', 'programs'])
             ->where('offerings.batch_id', $batch->id)
             ->where('offerings.assessment_type', OfferingAssessmentType::Final->value)
+            ->when($program !== null, fn ($query) => $query->forProgram($program))
             ->when($semester !== null, fn ($query) => $query->where('offerings.semester_id', $semester->id))
             ->join('semesters', 'semesters.id', '=', 'offerings.semester_id')
             ->orderBy('semesters.sequence_order')
             ->orderBy('offerings.id')
             ->select('offerings.*')
             ->get();
+    }
+
+    /**
+     * Subjects of the course that the batch has no class for.
+     *
+     * @param  Collection<int, Offering>  $classes
+     * @return list<array{subject: string, semester: string}>
+     */
+    private function missingSubjects(Collection $classes, ?Semester $semester, ?Program $program): array
+    {
+        if ($program === null) {
+            return [];
+        }
+
+        return array_values($this->planBuilder->subjects($program)
+            ->when($semester !== null, static fn ($items) => $items->where('semester_id', $semester->id))
+            ->reject(static fn (ProgramSubject $item): bool => $classes->contains(
+                static fn (Offering $class): bool => $class->subject_id === $item->subject_id && $class->semester_id === $item->semester_id,
+            ))
+            ->toBase()
+            ->map(static fn (ProgramSubject $item): array => ['subject' => $item->subject->name, 'semester' => $item->semester->name])
+            ->all());
     }
 }

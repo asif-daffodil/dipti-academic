@@ -1,5 +1,5 @@
-import { Head, router, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Pencil, Plus, Trash2, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { ClassTable } from '@/components/class-table';
 import { EmptyState } from '@/components/data-table';
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { index as classPlan } from '@/routes/class-plan';
 import {
     destroy as destroyClass,
     index as classesIndex,
@@ -118,9 +119,28 @@ export default function ClassesIndex({
                         importTitle="Import classes"
                     >
                         {canManage && (
-                            <Button size="sm" onClick={() => setEditing('new')}>
-                                <Plus /> New class
-                            </Button>
+                            <>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setEditing('new')}
+                                >
+                                    <Plus /> New class
+                                </Button>
+                                <Button asChild size="sm">
+                                    <Link
+                                        href={classPlan({
+                                            query: {
+                                                batch_id:
+                                                    filters.batch_id ??
+                                                    undefined,
+                                            },
+                                        })}
+                                    >
+                                        <UserCheck /> Assign teachers
+                                    </Link>
+                                </Button>
+                            </>
                         )}
                     </SheetTools>
                 </div>
@@ -154,7 +174,7 @@ export default function ClassesIndex({
                 {classes.length === 0 ? (
                     <EmptyState title="No classes here yet">
                         {canManage
-                            ? 'Add a class: choose the batch, subject, semester and teacher. Attendance, Mid and Final sheets are ready straight away.'
+                            ? 'Press Assign teachers, choose the batch and course, and put a teacher on each subject. The classes are made for you.'
                             : 'The academic office will add your classes.'}
                     </EmptyState>
                 ) : (
@@ -253,7 +273,8 @@ function ClassForm({
                         {item ? 'Edit class' : 'New class'}
                     </DialogTitle>
                     <DialogDescription>
-                        Students of the batch are added to the class for you.
+                        For one extra class. Students of the batch are added for
+                        you.
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={submit} className="space-y-4">
@@ -341,7 +362,7 @@ function ClassForm({
                     </div>
                     <fieldset className="space-y-2">
                         <legend className="text-sm font-medium">
-                            Programs (leave empty for the whole batch)
+                            Courses (leave empty for the whole batch)
                         </legend>
                         <div className="flex flex-wrap gap-x-5 gap-y-2">
                             {options.programs.map((program) => (

@@ -29,7 +29,7 @@ const features: Feature[] = [
     {
         title: 'Students & Enrollment',
         description:
-            'Programs, tracks, batches and semesters with bulk roster import from Excel.',
+            'Courses, subjects, batches and semesters with bulk roster import from Excel.',
         icon: Users,
     },
     {

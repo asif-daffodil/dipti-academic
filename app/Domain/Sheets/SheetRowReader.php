@@ -89,6 +89,7 @@ final class SheetRowReader
 
     public static function normalize(string $label): string
     {
-        return preg_replace('/[^a-z0-9]+/', '', strtolower($label)) ?? '';
+        // Sheets made before "Program" was renamed to "Course" still import
+        return str_replace('program', 'course', preg_replace('/[^a-z0-9]+/', '', strtolower($label)) ?? '');
     }
 }

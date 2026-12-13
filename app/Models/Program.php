@@ -53,6 +53,16 @@ class Program extends Model
     }
 
     /**
+     * The subjects taught in this course, each in its semester.
+     *
+     * @return HasMany<ProgramSubject, $this>
+     */
+    public function programSubjects(): HasMany
+    {
+        return $this->hasMany(ProgramSubject::class)->whereHas('subject')->whereHas('semester');
+    }
+
+    /**
      * @return HasMany<Enrollment, $this>
      */
     public function enrollments(): HasMany

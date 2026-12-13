@@ -36,7 +36,7 @@ final class ClassesSheet extends SheetModule
             ['key' => 'subject_name', 'label' => 'Subject Name'],
             ['key' => 'teacher_email', 'label' => 'Teacher Email'],
             ['key' => 'shift', 'label' => 'Shift', 'align' => 'center'],
-            ['key' => 'programs', 'label' => 'Programs'],
+            ['key' => 'programs', 'label' => 'Courses'],
             ['key' => 'schedule', 'label' => 'Class Days & Time'],
         ];
     }
@@ -77,6 +77,7 @@ final class ClassesSheet extends SheetModule
             ->with(['batch', 'semester', 'subject', 'teacher', 'programs'])
             ->when((int) ($filters['batch_id'] ?? 0) > 0, fn ($query) => $query->where('batch_id', (int) $filters['batch_id']))
             ->when((int) ($filters['semester_id'] ?? 0) > 0, fn ($query) => $query->where('semester_id', (int) $filters['semester_id']))
+            ->when((int) ($filters['program_id'] ?? 0) > 0, fn ($query) => $query->forProgram(Program::query()->findOrFail((int) $filters['program_id'])))
             ->orderByDesc('batch_id')
             ->orderBy('semester_id')
             ->orderBy('id')
@@ -114,7 +115,7 @@ final class ClassesSheet extends SheetModule
             'programs' => ['nullable', function (string $attribute, mixed $value, callable $fail): void {
                 $unknown = array_diff($this->programCodes((string) $value), Program::query()->pluck('code')->all());
                 if ($unknown !== []) {
-                    $fail('Unknown program: '.implode(', ', $unknown).'.');
+                    $fail('Unknown course: '.implode(', ', $unknown).'.');
                 }
             }],
             'schedule' => ['nullable', 'string', 'max:150'],

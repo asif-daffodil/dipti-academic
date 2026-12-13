@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { BadgeCheck } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/data-table';
@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { index as classPlan } from '@/routes/class-plan';
 import { edit as marksEdit } from '@/routes/marks';
 import { index as resultsIndex } from '@/routes/results';
 import {
@@ -47,6 +48,7 @@ type ResultSheet = {
         status: string;
         reasons: string[];
     }>;
+    missing: Array<{ subject: string; semester: string }>;
     pending: Array<{
         offering_id: number;
         subject: string;
@@ -64,8 +66,13 @@ type ResultSheet = {
 
 type ResultsProps = {
     batches: Array<{ id: number; label: string }>;
+    programs: Array<{ id: number; code: string; name: string }>;
     semesters: Array<{ id: number; name: string }>;
-    filters: { batch_id: number | null; semester_id: number | null };
+    filters: {
+        batch_id: number | null;
+        program_id: number | null;
+        semester_id: number | null;
+    };
     result: ResultSheet | null;
     published: { id: number; version: number; published_at: string } | null;
     abilities: { canImport: boolean; canPublish: boolean };
@@ -73,15 +80,19 @@ type ResultsProps = {
 
 export default function ResultsIndex({
     batches,
+    programs,
     semesters,
     filters,
     result,
     published,
     abilities,
 }: ResultsProps) {
+    const { auth } = usePage().props;
     const [publishing, setPublishing] = useState(false);
     const query = {
         batch_id: filters.batch_id ?? undefined,
+        // 0 means every course; leaving it out lets the server pick the first one
+        program_id: filters.program_id ?? 0,
         semester_id: filters.semester_id ?? undefined,
     };
 
@@ -103,12 +114,14 @@ export default function ResultsIndex({
     const hasClasses =
         result !== null &&
         (result.subjects.length > 0 || result.pending.length > 0);
+    const missing = result?.missing ?? [];
     const canPublish =
         abilities.canPublish &&
         filters.semester_id !== null &&
         result !== null &&
         result.rows.length > 0 &&
-        result.pending.length === 0;
+        result.pending.length === 0 &&
+        missing.length === 0;
 
     return (
         <>
@@ -155,7 +168,22 @@ export default function ResultsIndex({
                             value: batch.id,
                             label: batch.label,
                         }))}
-                        onChange={(value) => choose({ batch_id: value })}
+                        onChange={(value) =>
+                            choose({ batch_id: value, program_id: '' })
+                        }
+                    />
+                    <SelectField
+                        className="w-full sm:w-72"
+                        label="Course"
+                        value={filters.program_id ?? 0}
+                        options={[
+                            ...programs.map((program) => ({
+                                value: program.id,
+                                label: `${program.code} – ${program.name}`,
+                            })),
+                            { value: 0, label: 'All courses together' },
+                        ]}
+                        onChange={(value) => choose({ program_id: value })}
                     />
                     <SelectField
                         className="w-52"
@@ -177,10 +205,43 @@ export default function ResultsIndex({
                     </p>
                 )}
 
+                {missing.length > 0 && (
+                    <section
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-600/40 bg-amber-500/10 px-4 py-3 text-sm"
+                        aria-label="Subjects without a class"
+                    >
+                        <p>
+                            <strong>No class yet for:</strong>{' '}
+                            {missing
+                                .map(
+                                    (item) =>
+                                        `${item.subject} (${item.semester})`,
+                                )
+                                .join(', ')}
+                        </p>
+                        {auth.can?.manageOfferings && (
+                            <Button asChild size="sm" variant="outline">
+                                <Link
+                                    href={classPlan({
+                                        query: {
+                                            batch_id:
+                                                filters.batch_id ?? undefined,
+                                            program_id:
+                                                filters.program_id ?? undefined,
+                                        },
+                                    })}
+                                >
+                                    Assign teachers
+                                </Link>
+                            </Button>
+                        )}
+                    </section>
+                )}
+
                 {!hasClasses || result === null ? (
                     <EmptyState title="No classes for this choice">
-                        Choose another batch or semester, or add its classes
-                        first.
+                        Choose another batch, course or semester, or add its
+                        classes first.
                     </EmptyState>
                 ) : (
                     <>
@@ -205,6 +266,7 @@ export default function ResultsIndex({
             {publishing && (
                 <PublishDialog
                     batchId={filters.batch_id}
+                    programId={filters.program_id}
                     semesterId={filters.semester_id}
                     isRepublish={published !== null}
                     onClose={() => setPublishing(false)}
@@ -265,7 +327,8 @@ function ResultTable({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 id="result-title" className="text-base font-semibold">
                     {result.title}
-                    {result.pending.length > 0 && ' (not complete yet)'}
+                    {(result.pending.length > 0 || result.missing.length > 0) &&
+                        ' (not complete yet)'}
                 </h2>
                 <p className="text-sm text-muted-foreground tabular-nums">
                     {summary.students} students · {summary.passed} passed ·{' '}
@@ -371,11 +434,13 @@ function ResultTable({
 
 function PublishDialog({
     batchId,
+    programId,
     semesterId,
     isRepublish,
     onClose,
 }: {
     batchId: number | null;
+    programId: number | null;
     semesterId: number | null;
     isRepublish: boolean;
     onClose: () => void;
@@ -389,6 +454,7 @@ function PublishDialog({
             resultPublish.url(),
             {
                 batch_id: batchId,
+                program_id: programId,
                 semester_id: semesterId,
                 reason: reason || null,
             },

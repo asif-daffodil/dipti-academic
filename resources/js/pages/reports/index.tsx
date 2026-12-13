@@ -282,7 +282,7 @@ export default function ReportsIndex({
                             className="grid gap-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6"
                         >
                             <div className="space-y-1">
-                                <Label className="text-xs">Program</Label>
+                                <Label className="text-xs">Course</Label>
                                 <Select
                                     value={programId}
                                     onValueChange={setProgramId}

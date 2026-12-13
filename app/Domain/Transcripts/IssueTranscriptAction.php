@@ -72,6 +72,7 @@ final class IssueTranscriptAction
         $allCurrentSnapshots = PublishedResultSnapshot::query()
             ->where('is_current', true)
             ->orderBy('semester_id')
+            ->orderBy('published_at')
             ->orderBy('id')
             ->get();
 
@@ -94,7 +95,8 @@ final class IssueTranscriptAction
 
                 $semName = (string) ($pub->payload['semester']['name'] ?? ('Semester '.$pub->semester_id));
                 $typeLabel = (string) ($pub->payload['assessment_type_label'] ?? $pub->assessment_type->label());
-                $semesterTables[] = [
+                // A semester published for the whole batch and again for the course counts once, newest copy
+                $semesterTables["{$pub->batch_id}-{$pub->semester_id}-{$pub->assessment_type->value}"] = [
                     'semester_label' => "{$semName} ({$typeLabel})",
                     'subjects' => array_values(array_filter(
                         $pubStu['subject_results'] ?? [],
@@ -108,6 +110,8 @@ final class IssueTranscriptAction
                 ];
             }
         }
+
+        $semesterTables = array_values($semesterTables);
 
         $gradeBandsRaw = $snapshot->payload['grade_legend'] ?? [];
         $legend = [];

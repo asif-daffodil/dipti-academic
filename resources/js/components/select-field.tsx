@@ -17,6 +17,7 @@ export function SelectField({
     required = false,
     error,
     className,
+    hideLabel = false,
 }: {
     label: string;
     value: string | number | null | undefined;
@@ -26,12 +27,16 @@ export function SelectField({
     required?: boolean;
     error?: string;
     className?: string;
+    /** Keep the label for screen readers only, when the row already says what it is. */
+    hideLabel?: boolean;
 }) {
     const id = useId();
 
     return (
         <div className={cn('space-y-2', className)}>
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} className={cn(hideLabel && 'sr-only')}>
+                {label}
+            </Label>
             <select
                 id={id}
                 value={value ?? ''}

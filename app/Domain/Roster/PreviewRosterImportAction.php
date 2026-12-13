@@ -77,7 +77,7 @@ final class PreviewRosterImportAction
                     'row_number' => $row['row_number'],
                     'student_code' => $row['student_code'],
                     'field' => 'program_id',
-                    'message' => 'Unable to resolve program ['.($row['program_code'] ?? 'none').']; select a fallback program.',
+                    'message' => 'Unknown course ['.($row['program_code'] ?? 'none').']; add it in Setup, Courses first.',
                 ];
 
                 continue;

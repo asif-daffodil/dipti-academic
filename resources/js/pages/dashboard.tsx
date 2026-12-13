@@ -20,6 +20,7 @@ type DashboardProps = {
     classes: ClassListItem[];
     classesCount: number;
     totals: { students: number; teachers: number; batches: number } | null;
+    setupSteps: Array<{ title: string; count: number; href: string }>;
     sheetsToAccept: SubmittedSheet[];
 };
 
@@ -27,6 +28,7 @@ export default function Dashboard({
     classes,
     classesCount,
     totals,
+    setupSteps,
     sheetsToAccept,
 }: DashboardProps) {
     const { auth } = usePage().props;
@@ -92,6 +94,40 @@ export default function Dashboard({
                     </section>
                 )}
 
+                {setupSteps.length > 0 && (
+                    <section
+                        className="space-y-3"
+                        aria-labelledby="steps-title"
+                    >
+                        <h2
+                            id="steps-title"
+                            className="text-base font-semibold"
+                        >
+                            Work in this order
+                        </h2>
+                        <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                            {setupSteps.map((step, index) => (
+                                <li key={step.title}>
+                                    <Link
+                                        href={step.href}
+                                        className="flex h-full items-center gap-3 rounded-lg border px-4 py-3 text-sm hover:bg-muted/60"
+                                    >
+                                        <span className="text-muted-foreground tabular-nums">
+                                            {index + 1}
+                                        </span>
+                                        <span className="flex-1 font-medium">
+                                            {step.title}
+                                        </span>
+                                        <span className="text-muted-foreground tabular-nums">
+                                            {step.count}
+                                        </span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ol>
+                    </section>
+                )}
+
                 <section className="space-y-3" aria-labelledby="classes-title">
                     <div className="flex items-center justify-between gap-3">
                         <h2
@@ -111,7 +147,7 @@ export default function Dashboard({
                     {classes.length === 0 ? (
                         <EmptyState title="No running classes">
                             {totals
-                                ? 'Create a class to start taking attendance.'
+                                ? 'Assign teachers to start taking attendance.'
                                 : 'The academic office will assign your classes.'}
                         </EmptyState>
                     ) : (

@@ -336,7 +336,7 @@ export default function Performance({
                             onValueChange={(v) => applyFilter('program_id', v)}
                         >
                             <SelectTrigger className="h-8 w-44 text-xs">
-                                <SelectValue placeholder="All Programs" />
+                                <SelectValue placeholder="All courses" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">
@@ -504,7 +504,7 @@ export default function Performance({
                                 {stats?.programs_count ?? 0}
                             </div>
                             <p className="text-xs text-muted-foreground">
-                                Configured batches / programs
+                                Configured batches / courses
                             </p>
                         </CardContent>
                     </Card>

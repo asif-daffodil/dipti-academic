@@ -9,7 +9,10 @@ use App\Enums\OfferingStatus;
 use App\Enums\UserRole;
 use App\Models\Batch;
 use App\Models\Offering;
+use App\Models\Program;
+use App\Models\PublishedResultSnapshot;
 use App\Models\Student;
+use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -37,10 +40,41 @@ class DashboardController extends Controller
                 'teachers' => User::query()->where('role', UserRole::Teacher->value)->where('is_active', true)->count(),
                 'batches' => Batch::query()->count(),
             ],
+            'setupSteps' => $user->can('create', Offering::class) ? $this->setupSteps() : [],
             'sheetsToAccept' => $user->hasRole(UserRole::SuperAdmin, UserRole::AcademicSection, UserRole::CourseCoordinator)
                 ? $this->sheetsToAccept()
                 : [],
         ]);
+    }
+
+    /**
+     * The order in which the office sets up a new batch, with how much of each already exists.
+     *
+     * @return list<array{title: string, count: int, href: string}>
+     */
+    private function setupSteps(): array
+    {
+        return [
+            ['title' => 'Batches', 'count' => Batch::query()->count(), 'href' => route('batches.index', absolute: false)],
+            ['title' => 'Subjects', 'count' => Subject::query()->count(), 'href' => route('subjects.index', absolute: false)],
+            ['title' => 'Courses and their subjects', 'count' => Program::query()->count(), 'href' => route('programs.index', absolute: false)],
+            ['title' => 'Students', 'count' => Student::query()->count(), 'href' => route('students.index', absolute: false)],
+            [
+                'title' => 'Teachers',
+                'count' => User::query()->where('role', UserRole::Teacher->value)->where('is_active', true)->count(),
+                'href' => route('teachers.index', absolute: false),
+            ],
+            [
+                'title' => 'Assign teachers to subjects',
+                'count' => Offering::query()->main()->whereNotNull('teacher_id')->count(),
+                'href' => route('class-plan.index', absolute: false),
+            ],
+            [
+                'title' => 'Publish course results',
+                'count' => PublishedResultSnapshot::query()->where('is_current', true)->count(),
+                'href' => route('results.index', absolute: false),
+            ],
+        ];
     }
 
     /**

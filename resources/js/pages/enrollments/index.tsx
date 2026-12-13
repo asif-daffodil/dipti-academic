@@ -245,7 +245,7 @@ export default function EnrollmentsIndex({
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Student</TableHead>
-                                    <TableHead>Program / Track</TableHead>
+                                    <TableHead>Course / Track</TableHead>
                                     <TableHead>Batch</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead>Transfer History</TableHead>
@@ -357,7 +357,7 @@ export default function EnrollmentsIndex({
                         <DialogHeader>
                             <DialogTitle>Enroll Student</DialogTitle>
                             <DialogDescription>
-                                Assign a student to a batch and program.
+                                Assign a student to a batch and course.
                             </DialogDescription>
                         </DialogHeader>
                         <form onSubmit={submitCreate} className="space-y-4">
@@ -409,7 +409,7 @@ export default function EnrollmentsIndex({
                                     </Select>
                                 </div>
                                 <div className="space-y-1">
-                                    <Label>Program</Label>
+                                    <Label>Course</Label>
                                     <Select
                                         value={createForm.data.program_id}
                                         onValueChange={(v) =>
