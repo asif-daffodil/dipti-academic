@@ -99,8 +99,9 @@ final class RosterFileParser
                 $rawId = $idCol !== null ? trim((string) ($cells[$idCol] ?? '')) : '';
                 $rawName = $nameCol !== null ? trim((string) ($cells[$nameCol] ?? '')) : '';
 
-                // Ignore title/section banner rows that have a single non-ID text string
-                if ($rawId === '' && count($nonEmptyValues) <= 2 && ! $this->rowHasAnyPhone($cells)) {
+                // Ignore program headings between student groups; their attendance cells may hold stray zeros
+                $textValues = array_filter($nonEmptyValues, static fn (string $value): bool => ! is_numeric($value));
+                if ($rawId === '' && count($textValues) <= 2 && ! $this->rowHasAnyPhone($cells)) {
                     $skippedRows++;
 
                     continue;
@@ -120,18 +121,25 @@ final class RosterFileParser
 
                 $studentCode = strtoupper($rawId);
 
+                // A DIPTI workbook lists the same student again on every subject worksheet
+                if (isset($seenCodes[$studentCode]) && $seenCodes[$studentCode]['sheet'] !== $sheetName) {
+                    $skippedRows++;
+
+                    continue;
+                }
+
                 if (isset($seenCodes[$studentCode])) {
                     $errors[] = [
                         'sheet' => $sheetName,
                         'row_number' => $rowNumber,
                         'student_code' => $studentCode,
                         'field' => 'student_code',
-                        'message' => "Duplicate Student ID [{$studentCode}] in upload (first seen on {$seenCodes[$studentCode]}).",
+                        'message' => "Duplicate Student ID [{$studentCode}] in upload (first seen on row {$seenCodes[$studentCode]['row']}).",
                     ];
 
                     continue;
                 }
-                $seenCodes[$studentCode] = "{$sheetName} row {$rowNumber}";
+                $seenCodes[$studentCode] = ['sheet' => $sheetName, 'row' => $rowNumber];
 
                 if ($rawName === '') {
                     $errors[] = [
@@ -288,6 +296,17 @@ final class RosterFileParser
         $headerMap = [];
 
         $rowNumbers = array_slice(array_keys($rows), 0, 25);
+
+        // DIPTI attendance sheets open with lines such as "Teacher's Name", so prefer the real table heading.
+        foreach ($rowNumbers as $rowNum) {
+            $labels = array_map(static fn (mixed $cell): string => strtolower(trim((string) ($cell ?? ''))), $rows[$rowNum]);
+            if (array_intersect(['id', 'student id'], $labels) !== [] && array_intersect(['name', 'student name', 'students name'], $labels) !== []) {
+                $rowNumbers = [$rowNum];
+
+                break;
+            }
+        }
+
         foreach ($rowNumbers as $rowNum) {
             $cells = $rows[$rowNum];
             $joined = strtolower(implode(' ', array_map(static fn (mixed $v): string => (string) ($v ?? ''), $cells)));

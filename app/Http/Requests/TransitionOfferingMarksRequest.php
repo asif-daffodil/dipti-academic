@@ -23,6 +23,7 @@ class TransitionOfferingMarksRequest extends FormRequest
             'submit' => $user->can('submitMarks', $offering),
             'verify' => $user->can('verifyMarks', $offering),
             'approve' => $user->can('approveMarks', $offering),
+            'accept' => $user->can('acceptMarks', $offering),
             'lock' => $user->can('lockMarks', $offering),
             'return' => $user->can('returnMarks', $offering),
             'unlock' => $user->can('unlock', $offering),
@@ -36,7 +37,7 @@ class TransitionOfferingMarksRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'action' => ['required', 'string', Rule::in(['submit', 'verify', 'approve', 'lock', 'return', 'unlock'])],
+            'action' => ['required', 'string', Rule::in(['submit', 'verify', 'approve', 'accept', 'lock', 'return', 'unlock'])],
             'comment' => ['nullable', 'string', 'max:500'],
         ];
     }

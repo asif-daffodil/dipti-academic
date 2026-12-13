@@ -32,10 +32,8 @@ return [
     ],
 
     'attendance' => [
-        'edit_window_hours' => (int) env('ACADEMIC_ATTENDANCE_EDIT_WINDOW_HOURS', 48),
-        'lock_teacher_after_edit_window' => (bool) env('ACADEMIC_ATTENDANCE_LOCK_TEACHER_AFTER_WINDOW', false),
-        'accounts_submission_due_day' => (int) env('ACADEMIC_ATTENDANCE_DUE_DAY', 10),
-        'accounts_deadline_mode' => 'following_month',
+        'edit_window_hours' => (int) env('ACADEMIC_ATTENDANCE_EDIT_WINDOW_HOURS', 168),
+        'lock_teacher_after_edit_window' => (bool) env('ACADEMIC_ATTENDANCE_LOCK_TEACHER_AFTER_WINDOW', true),
         'default_session_credit' => 1.0,
         'default_duration_minutes' => 120,
         'late_credit_factor' => 1.0,

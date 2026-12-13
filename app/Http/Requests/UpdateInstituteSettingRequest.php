@@ -36,7 +36,6 @@ class UpdateInstituteSettingRequest extends FormRequest
             'attendance_settings' => ['nullable', 'array'],
             'attendance_settings.edit_window_hours' => ['nullable', 'integer', 'min:0', 'max:720'],
             'attendance_settings.lock_teacher_after_edit_window' => ['nullable', 'boolean'],
-            'attendance_settings.accounts_submission_due_day' => ['nullable', 'integer', 'min:1', 'max:28'],
             'attendance_settings.default_session_credit' => ['nullable', 'numeric', 'min:0.25', 'max:4'],
             'attendance_settings.round_precision' => ['nullable', 'integer', 'min:0', 'max:4'],
             'attendance_settings.round_mode' => ['nullable', 'in:none,half_up,half_down,half_even,ceil,floor'],

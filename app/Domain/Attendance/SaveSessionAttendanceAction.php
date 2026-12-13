@@ -7,8 +7,6 @@ use App\Domain\Offerings\OfferingRosterResolver;
 use App\Enums\AttendanceStatus;
 use App\Enums\ClassSessionStatus;
 use App\Enums\EnrollmentStatus;
-use App\Enums\UserRole;
-use App\Models\AttendanceMonthlySubmission;
 use App\Models\AttendanceRecord;
 use App\Models\ClassSession;
 use App\Models\InstituteSetting;
@@ -43,13 +41,6 @@ final class SaveSessionAttendanceAction
     public function createSession(Offering $offering, User $actor, array $payload): ClassSession
     {
         $sessionDate = Carbon::parse($payload['session_date'])->startOfDay();
-        $yearMonth = $sessionDate->format('Y-m');
-
-        if (AttendanceMonthlySubmission::isMonthLocked($offering->id, $yearMonth)) {
-            throw ValidationException::withMessages([
-                'session_date' => "Attendance for {$yearMonth} has been submitted and locked for Accounts.",
-            ]);
-        }
 
         $config = $offering->resolvedAttendanceConfig();
         $sessionStatus = ClassSessionStatus::tryFrom((string) ($payload['status'] ?? ClassSessionStatus::Held->value))
@@ -145,7 +136,7 @@ final class SaveSessionAttendanceAction
     }
 
     /**
-     * Save attendance records and optional session metadata updates, enforcing monthly lock & 48h edit-window auditing.
+     * Save attendance records and optional session metadata updates, enforcing the teacher edit window and post-window auditing.
      *
      * @param  list<array{
      *     enrollment_id: int,
@@ -169,29 +160,12 @@ final class SaveSessionAttendanceAction
         array $sessionUpdates = [],
     ): ClassSession {
         $offering = $session->offering;
-        $currentMonth = $session->yearMonthKey();
-
-        if (AttendanceMonthlySubmission::isMonthLocked($offering->id, $currentMonth)) {
-            throw ValidationException::withMessages([
-                'month_lock' => "Attendance for {$currentMonth} is locked after submission to Accounts.",
-            ]);
-        }
-
-        if (isset($sessionUpdates['session_date'])) {
-            $newMonth = Carbon::parse($sessionUpdates['session_date'])->format('Y-m');
-            if ($newMonth !== $currentMonth && AttendanceMonthlySubmission::isMonthLocked($offering->id, $newMonth)) {
-                throw ValidationException::withMessages([
-                    'session_date' => "Target month {$newMonth} is locked after submission to Accounts.",
-                ]);
-            }
-        }
-
         $settings = InstituteSetting::current()->resolvedAttendanceSettings();
         $outsideWindow = $session->isOutsideEditWindow($settings['edit_window_hours']);
 
         if ($outsideWindow) {
-            if ($settings['lock_teacher_after_edit_window'] && $actor->role === UserRole::Teacher) {
-                throw new AuthorizationException('Edit window has expired for this session; coordinator or Academic Section approval is required.');
+            if ($session->isEditLockedFor($actor, $settings)) {
+                throw new AuthorizationException('The teacher edit window has closed for this session; ask a Course Coordinator or the Academic Section to make the change.');
             }
 
             if ($editReason === null || trim($editReason) === '') {

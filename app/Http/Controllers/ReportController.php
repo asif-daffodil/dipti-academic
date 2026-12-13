@@ -29,7 +29,7 @@ class ReportController extends Controller
         $user = $request->user();
         $report = $reportService->build($request->query(), $user);
 
-        $offeringsQuery = Offering::query()->with(['batch', 'subject', 'teacher'])->latest('id');
+        $offeringsQuery = Offering::query()->main()->with(['batch', 'subject', 'teacher'])->latest('id');
         if ($user instanceof User && $user->role === UserRole::Teacher) {
             $offeringsQuery->forTeacher($user);
         }

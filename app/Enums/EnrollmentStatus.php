@@ -18,4 +18,16 @@ enum EnrollmentStatus: string
             self::Completed => 'Completed',
         };
     }
+
+    /**
+     * The status code written on mark sheets for students who left the class.
+     */
+    public function marksCode(): ?string
+    {
+        return match ($this) {
+            self::Do => 'DO',
+            self::Bt => 'BT',
+            default => null,
+        };
+    }
 }

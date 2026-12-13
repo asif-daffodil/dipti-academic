@@ -4,10 +4,11 @@ namespace App\Domain\Attendance;
 
 use App\Domain\Offerings\OfferingRosterResolver;
 use App\Enums\AttendanceStatus;
-use App\Models\AttendanceMonthlySubmission;
 use App\Models\ClassSession;
 use App\Models\Enrollment;
+use App\Models\InstituteSetting;
 use App\Models\Offering;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 
 final class PreviewAttendanceImportAction
@@ -27,6 +28,7 @@ final class PreviewAttendanceImportAction
     public function execute(
         string $filePath,
         Offering $offering,
+        User $actor,
         string $creditMode = AttendanceWorkbookParser::CREDIT_MODE_CELL_VALUE,
         ?string $targetSheetName = null,
     ): array {
@@ -49,7 +51,7 @@ final class PreviewAttendanceImportAction
                     'sessions_detected' => 0,
                     'held_credit_total' => 0.0,
                     'records_detected' => 0,
-                    'locked_months_count' => 0,
+                    'locked_sessions_count' => 0,
                     'mismatches_count' => 0,
                     'counter_mismatches' => [],
                     'invalid_cells' => [],
@@ -71,26 +73,22 @@ final class PreviewAttendanceImportAction
 
         $existingSessionsByNumber = ClassSession::query()
             ->where('offering_id', $offering->id)
-            ->pluck('id', 'session_number')
-            ->all();
+            ->get()
+            ->keyBy('session_number');
 
-        $lockedMonths = AttendanceMonthlySubmission::query()
-            ->where('offering_id', $offering->id)
-            ->where('is_locked', true)
-            ->pluck('year_month')
-            ->all();
+        $settings = InstituteSetting::current()->resolvedAttendanceSettings();
 
         $fallbackDate = Carbon::parse($sheetData['metadata']['start_date'] ?? now()->toDateString());
         $heldCreditTotal = 0.0;
         $sessionsPreview = [];
-        $lockedMonthsCount = 0;
+        $lockedSessionsCount = 0;
 
         foreach ($sheetData['sessions'] as $index => $sess) {
             $effectiveDate = $sess['session_date'] ?? $fallbackDate->copy()->addDays($index)->toDateString();
-            $yearMonth = substr($effectiveDate, 0, 7);
-            $isMonthLocked = in_array($yearMonth, $lockedMonths, true);
-            if ($isMonthLocked) {
-                $lockedMonthsCount++;
+            $existingSession = $existingSessionsByNumber->get($sess['session_number']);
+            $isEditLocked = $existingSession instanceof ClassSession && $existingSession->isEditLockedFor($actor, $settings);
+            if ($isEditLocked) {
+                $lockedSessionsCount++;
             }
 
             $presentCount = 0;
@@ -113,8 +111,8 @@ final class PreviewAttendanceImportAction
                 'duration_minutes' => $sess['duration_minutes'],
                 'present_count' => $presentCount,
                 'absent_count' => $absentCount,
-                'already_exists' => isset($existingSessionsByNumber[$sess['session_number']]),
-                'month_locked' => $isMonthLocked,
+                'already_exists' => $existingSession instanceof ClassSession,
+                'edit_locked' => $isEditLocked,
             ];
         }
 
@@ -223,7 +221,7 @@ final class PreviewAttendanceImportAction
                 'sessions_detected' => count($sessionsPreview),
                 'held_credit_total' => round($heldCreditTotal, 2),
                 'records_detected' => $recordsDetected,
-                'locked_months_count' => $lockedMonthsCount,
+                'locked_sessions_count' => $lockedSessionsCount,
                 'mismatches_count' => $mismatchesCount,
                 'counter_mismatches' => $counterMismatches,
                 'invalid_cells' => $sheetData['invalid_cells'],

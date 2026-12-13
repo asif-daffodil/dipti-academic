@@ -2,159 +2,154 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Marks\ImportMarksSheetAction;
 use App\Domain\Marks\SaveOfferingMarksAction;
+use App\Domain\Marks\SyncMidMarksToFinalAction;
 use App\Domain\Marks\SyncOfferingAttendanceAction;
 use App\Domain\Marks\TransitionOfferingMarksAction;
+use App\Domain\Offerings\ClassHeaderBuilder;
 use App\Domain\Offerings\OfferingRosterResolver;
+use App\Domain\Tabulation\MarksSheetDocumentBuilder;
 use App\Enums\MarksWorkflowStatus;
-use App\Enums\UserRole;
+use App\Enums\OfferingAssessmentType;
+use App\Http\Controllers\Concerns\RespondsWithSheets;
+use App\Http\Requests\ImportMarksSheetRequest;
 use App\Http\Requests\SaveOfferingMarksRequest;
 use App\Http\Requests\TransitionOfferingMarksRequest;
 use App\Models\AssessmentMark;
+use App\Models\Enrollment;
 use App\Models\Offering;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class OfferingMarksController extends Controller
 {
-    public function index(Request $request): Response
-    {
-        Gate::authorize('viewAny', Offering::class);
+    use RespondsWithSheets;
 
-        $user = $request->user();
-        $query = Offering::query()
-            ->with(['batch', 'subject', 'semester', 'teacher', 'assessmentScheme'])
-            ->latest('id');
-
-        if ($user instanceof User && $user->role === UserRole::Teacher) {
-            $query->forTeacher($user);
-        }
-
-        $offerings = $query->get()->map(static fn (Offering $o): array => [
-            'id' => $o->id,
-            'batch_label' => $o->batch->label,
-            'subject_code' => $o->subject->code,
-            'subject_name' => $o->subject->name,
-            'semester_name' => $o->semester->name,
-            'assessment_type' => $o->assessment_type->value,
-            'assessment_type_label' => $o->assessment_type->label(),
-            'shift_label' => $o->shift->label(),
-            'teacher_name' => $o->teacher_id !== null ? $o->teacher->name : 'Unassigned',
-            'workflow_status' => $o->marks_workflow_status->value,
-            'workflow_label' => $o->marks_workflow_status->label(),
-            'workflow_comment' => $o->workflow_comment,
-        ])->all();
-
-        return Inertia::render('marks/index', [
-            'offerings' => $offerings,
-        ]);
-    }
-
+    /**
+     * The Mid or Final mark sheet of one class.
+     */
     public function edit(
         Request $request,
         Offering $offering,
+        ClassHeaderBuilder $headerBuilder,
         OfferingRosterResolver $rosterResolver,
+        SyncOfferingAttendanceAction $syncAttendance,
+        SyncMidMarksToFinalAction $syncMidMarks,
     ): Response {
         Gate::authorize('view', $offering);
 
-        $offering->load(['batch', 'subject', 'semester', 'teacher', 'assessmentScheme', 'workflowLogs.actor']);
-        $scheme = $offering->resolveEffectiveScheme();
+        /** @var User $user */
         $user = $request->user();
+        $status = $offering->marks_workflow_status;
+        $isOpen = $status === MarksWorkflowStatus::Draft;
+        $canEdit = $isOpen && $user->can('enterMarks', $offering);
+        $scheme = $offering->resolveEffectiveScheme();
 
-        $roster = $rosterResolver->resolve($offering);
-        $marksByEnrollment = AssessmentMark::query()
-            ->where('offering_id', $offering->id)
-            ->get()
-            ->keyBy('enrollment_id');
+        if ($canEdit && $scheme !== null) {
+            $syncAttendance->execute($offering, $user);
+        }
 
-        $rows = [];
-        foreach ($roster as $enrollment) {
-            $mark = $marksByEnrollment->has($enrollment->id) ? $marksByEnrollment->get($enrollment->id) : null;
-            $rows[] = [
-                'enrollment_id' => $enrollment->id,
-                'student_id' => $enrollment->student_id,
-                'student_code' => $enrollment->student->student_code,
-                'student_name' => $enrollment->student->name,
-                'enrollment_status' => $enrollment->status->value,
-                'component_scores' => $mark instanceof AssessmentMark ? $mark->component_scores : new \stdClass,
-                'status_code' => $mark instanceof AssessmentMark ? $mark->status_code : null,
-                'attendance_auto_score' => $mark instanceof AssessmentMark ? $mark->attendance_auto_score : null,
-                'attendance_override_reason' => $mark instanceof AssessmentMark ? $mark->attendance_override_reason : null,
-                'computed_result' => $mark instanceof AssessmentMark ? $mark->computed_result : null,
-                'total_score' => $mark instanceof AssessmentMark ? $mark->total_score : null,
-                'grade' => $mark instanceof AssessmentMark ? $mark->grade : null,
-                'passed' => $mark instanceof AssessmentMark ? $mark->passed : null,
+        $marks = AssessmentMark::query()->where('offering_id', $offering->id)->get()->keyBy('enrollment_id');
+        $hasMidSheet = $syncMidMarks->midScoresFor($offering) !== null;
+        $definition = $scheme->definition ?? [];
+
+        $components = [];
+        foreach ($definition['components'] ?? [] as $key => $component) {
+            $label = (string) ($component['label'] ?? $key);
+            $isAttendance = str_contains(strtolower($label), 'attendance');
+            $components[] = [
+                'key' => (string) $key,
+                'label' => $label,
+                'max' => (float) ($component['max'] ?? 0),
+                'source' => match (true) {
+                    $isAttendance && $marks->contains(static fn (AssessmentMark $mark): bool => $mark->attendance_auto_score !== null) => 'attendance',
+                    $key === 'mid' && $hasMidSheet => 'mid',
+                    default => null,
+                },
             ];
         }
 
-        $components = [];
-        $hasAttendanceComponent = false;
-        if ($scheme !== null) {
-            foreach (($scheme->definition['components'] ?? []) as $key => $comp) {
-                $label = (string) ($comp['label'] ?? $key);
-                $isAtt = str_contains(strtolower($label), 'attendance');
-                if ($isAtt) {
-                    $hasAttendanceComponent = true;
-                }
-                $components[] = [
-                    'key' => (string) $key,
-                    'label' => $label,
-                    'max' => (float) ($comp['max'] ?? 0),
-                    'group' => (string) ($comp['group'] ?? ''),
-                    'is_attendance' => $isAtt,
-                ];
-            }
-        }
+        $rows = $rosterResolver->resolve($offering)->map(static function (Enrollment $enrollment) use ($marks): array {
+            $mark = $marks->get($enrollment->id);
 
-        $specialStatuses = array_keys($scheme?->definition['special_statuses'] ?? []);
-        $status = $offering->marks_workflow_status;
+            return [
+                'enrollment_id' => $enrollment->id,
+                'student_code' => $enrollment->student->student_code,
+                'student_name' => $enrollment->student->name,
+                'left_as' => $enrollment->status->marksCode(),
+                'status_code' => $mark?->status_code,
+                'scores' => (object) ($mark->component_scores ?? []),
+                'total' => $mark?->total_score,
+                'grade' => $mark?->grade,
+                'passed' => $mark?->passed,
+            ];
+        })->values();
 
-        $abilities = [
-            'canEdit' => $status === MarksWorkflowStatus::Draft && ($user?->can('enterMarks', $offering) ?? false),
-            'canSubmit' => $status === MarksWorkflowStatus::Draft && ($user?->can('submitMarks', $offering) ?? false),
-            'canVerify' => $status === MarksWorkflowStatus::Submitted && ($user?->can('verifyMarks', $offering) ?? false),
-            'canApprove' => $status === MarksWorkflowStatus::Verified && ($user?->can('approveMarks', $offering) ?? false),
-            'canLock' => $status === MarksWorkflowStatus::Approved && ($user?->can('lockMarks', $offering) ?? false),
-            'canReturn' => in_array($status, [MarksWorkflowStatus::Submitted, MarksWorkflowStatus::Verified, MarksWorkflowStatus::Approved], true)
-                && ($user?->can('returnMarks', $offering) ?? false),
-            'canUnlock' => $status === MarksWorkflowStatus::Locked && ($user?->can('unlock', $offering) ?? false),
-            'canExportTabulation' => $user?->can('exportTabulation', $offering) ?? false,
-        ];
+        $lastNote = $offering->workflowLogs()->with('actor')->latest('id')->first();
 
-        return Inertia::render('marks/edit', [
-            'offering' => [
+        return Inertia::render('classes/marks', [
+            'classHeader' => $headerBuilder->build($offering),
+            'sheet' => [
                 'id' => $offering->id,
-                'batch_label' => $offering->batch->label,
-                'subject_name' => $offering->subject->name,
-                'subject_code' => $offering->subject->code,
-                'semester_name' => $offering->semester->name,
-                'assessment_type_label' => $offering->assessment_type->label(),
-                'teacher_name' => $offering->teacher_id !== null ? $offering->teacher->name : 'Unassigned',
-                'workflow_status' => $status->value,
-                'workflow_label' => $status->label(),
-                'workflow_comment' => $offering->workflow_comment,
-                'scheme_name' => $scheme !== null ? $scheme->name : 'Unassigned',
+                'exam' => $offering->assessment_type === OfferingAssessmentType::MidTerm ? 'mid' : 'final',
+                'status' => $status->value,
+                'label' => $status->simpleLabel(),
+                'note' => $isOpen ? $offering->workflow_comment : null,
+                'last_change' => $lastNote !== null
+                    ? ($lastNote->actor->name ?? 'System').', '.$lastNote->created_at?->timezone(config('app.institute_timezone'))->format('d M Y, h:i A')
+                    : null,
             ],
             'components' => $components,
-            'specialStatuses' => $specialStatuses,
-            'hasAttendanceComponent' => $hasAttendanceComponent,
+            'totalMax' => array_sum(array_column($components, 'max')),
+            'totalIsSum' => count($definition['groups'] ?? []) === 1,
+            'codes' => array_map(strval(...), array_keys($definition['special_statuses'] ?? [])),
             'rows' => $rows,
-            'workflowLogs' => $offering->workflowLogs->map(static fn ($log): array => [
-                'id' => $log->id,
-                'action' => $log->action,
-                'from_status' => $log->from_status,
-                'to_status' => $log->to_status,
-                'comment' => $log->comment,
-                'actor_name' => $log->acted_by !== null ? $log->actor->name : 'System',
-                'created_at' => $log->created_at?->toDateTimeString(),
-            ])->all(),
-            'abilities' => $abilities,
+            'abilities' => [
+                'canEdit' => $canEdit,
+                'canSubmit' => $isOpen && $user->can('submitMarks', $offering),
+                'canAccept' => in_array($status, [MarksWorkflowStatus::Submitted, MarksWorkflowStatus::Verified], true)
+                    && $user->can('acceptMarks', $offering),
+                'canReturn' => in_array($status, [MarksWorkflowStatus::Submitted, MarksWorkflowStatus::Verified, MarksWorkflowStatus::Approved], true)
+                    && $user->can('returnMarks', $offering),
+                'canUnlock' => $status === MarksWorkflowStatus::Locked && $user->can('unlock', $offering),
+            ],
         ]);
+    }
+
+    public function demo(
+        Request $request,
+        Offering $offering,
+        MarksSheetDocumentBuilder $sheets,
+        SyncOfferingAttendanceAction $syncAttendance,
+    ): HttpResponse {
+        Gate::authorize('enterMarks', $offering);
+
+        if ($offering->marks_workflow_status === MarksWorkflowStatus::Draft) {
+            /** @var User $user */
+            $user = $request->user();
+            $syncAttendance->execute($offering, $user);
+        }
+
+        return $this->xlsxDownload($sheets->filename($offering, 'demo marks'), $sheets->demo($offering));
+    }
+
+    public function import(
+        ImportMarksSheetRequest $request,
+        Offering $offering,
+        ImportMarksSheetAction $action,
+    ): RedirectResponse {
+        /** @var User $user */
+        $user = $request->user();
+        $count = $action->execute($offering, $user, $request->file('file')->getRealPath());
+
+        return back()->with('success', "Marks imported for {$count} student(s). Check them, then submit.");
     }
 
     public function save(
@@ -192,7 +187,7 @@ class OfferingMarksController extends Controller
             ]);
         }
 
-        return back()->with('success', 'Marks saved successfully.');
+        return back()->with('success', 'Marks saved.');
     }
 
     public function syncAttendance(
@@ -229,6 +224,11 @@ class OfferingMarksController extends Controller
             $data['comment'] ?? null,
         );
 
-        return back()->with('success', 'Marks workflow transitioned successfully.');
+        return back()->with('success', match ($data['action']) {
+            'submit' => 'Sheet submitted to the office.',
+            'accept', 'approve' => 'Sheet accepted.',
+            'return' => 'Sheet sent back to the teacher.',
+            default => 'Sheet updated.',
+        });
     }
 }

@@ -17,7 +17,6 @@ use App\Models\User;
 use App\Support\Spreadsheets\XlsxReader;
 use Database\Seeders\AssessmentSchemeSeeder;
 use Database\Seeders\InstituteSettingSeeder;
-use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
@@ -25,10 +24,6 @@ beforeEach(function () {
         AssessmentSchemeSeeder::class,
         InstituteSettingSeeder::class,
     ]);
-});
-
-afterEach(function () {
-    Carbon::setTestNow();
 });
 
 test('attendance reports filter by program, batch, offering, teacher, shift, dates, detect thresholds, and export XLSX/PDF snapshots', function () {
@@ -96,16 +91,10 @@ test('attendance reports filter by program, batch, offering, teacher, shift, dat
         ])->assertOk();
     }
 
-    // Teacher B submits November attendance late for compliance variety
     $this->actingAs($teacherB)->postJson(route('attendance.sessions.store', $offeringB), [
         'session_date' => '2026-11-03',
         'status' => ClassSessionStatus::Held->value,
     ])->assertCreated();
-
-    Carbon::setTestNow('2026-12-12 10:00:00');
-    $this->actingAs($teacherB)->postJson(route('attendance.monthly.submit', $offeringB), [
-        'year_month' => '2026-11',
-    ])->assertOk();
 
     // Teacher A reports are scoped strictly to Teacher A (never includes Teacher B's offering/student)
     $this->actingAs($teacherA)->get(route('reports.attendance.index', [
@@ -139,13 +128,7 @@ test('attendance reports filter by program, batch, offering, teacher, shift, dat
         ->where('report.consecutive_absences.0.max_consecutive_absences', 3)
         ->has('report.absent_report', 1)
         ->where('report.absent_report.0.absent_count', 3)
-        ->where('report.submission_compliance.0.compliance_state', 'Overdue')
-    );
-
-    // Compliance snapshot across all offerings includes Teacher B's Submitted Late month
-    $allRes = $this->actingAs($academic)->get(route('reports.attendance.index'));
-    $allRes->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-        ->has('report.submission_compliance', 2)
+        ->missing('report.submission_compliance')
     );
 
     // Export XLSX & parse back with XlsxReader to verify exact snapshot structure
@@ -167,7 +150,6 @@ test('attendance reports filter by program, batch, offering, teacher, shift, dat
         'Student Summary',
         'Low Attendance',
         'Consecutive Absences',
-        'Submission Compliance',
         'Absent Report',
     ]);
 

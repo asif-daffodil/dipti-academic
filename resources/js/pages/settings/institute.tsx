@@ -35,7 +35,6 @@ type CertificateEligibilityConfig = {
 type AttendanceSettingsConfig = {
     edit_window_hours: number;
     lock_teacher_after_edit_window: boolean;
-    accounts_submission_due_day: number;
     default_session_credit: number;
     round_precision: number;
     round_mode: string;
@@ -118,11 +117,9 @@ export default function InstituteSettings({
                 resolvedEligibility?.disallow_student_hold ?? true,
         });
     const [attSettings, setAttSettings] = useState<AttendanceSettingsConfig>({
-        edit_window_hours: resolvedAttendanceSettings?.edit_window_hours ?? 48,
+        edit_window_hours: resolvedAttendanceSettings?.edit_window_hours ?? 168,
         lock_teacher_after_edit_window:
-            resolvedAttendanceSettings?.lock_teacher_after_edit_window ?? false,
-        accounts_submission_due_day:
-            resolvedAttendanceSettings?.accounts_submission_due_day ?? 10,
+            resolvedAttendanceSettings?.lock_teacher_after_edit_window ?? true,
         default_session_credit:
             resolvedAttendanceSettings?.default_session_credit ?? 1,
         round_precision: resolvedAttendanceSettings?.round_precision ?? 0,
@@ -230,10 +227,6 @@ export default function InstituteSettings({
         fd.append(
             'attendance_settings[lock_teacher_after_edit_window]',
             attSettings.lock_teacher_after_edit_window ? '1' : '0',
-        );
-        fd.append(
-            'attendance_settings[accounts_submission_due_day]',
-            String(attSettings.accounts_submission_due_day),
         );
         fd.append(
             'attendance_settings[default_session_credit]',
@@ -600,18 +593,16 @@ export default function InstituteSettings({
                             <div className="space-y-3 rounded-lg border p-4">
                                 <div>
                                     <h3 className="text-sm font-medium">
-                                        Attendance Capture &amp; Submission
-                                        Rules
+                                        Attendance Capture Rules
                                     </h3>
                                     <p className="text-xs text-muted-foreground">
-                                        Configure the session edit window
-                                        (default 48h), monthly Accounts
-                                        submission deadline day (default 10th),
-                                        and default rounding rules.
+                                        Configure how long teachers can edit a
+                                        session (default 168 hours = 7 days) and
+                                        the default rounding rules.
                                     </p>
                                 </div>
 
-                                <div className="grid gap-3 sm:grid-cols-4">
+                                <div className="grid gap-3 sm:grid-cols-3">
                                     <div className="space-y-1">
                                         <Label htmlFor="att-window">
                                             Edit Window (Hours)
@@ -631,29 +622,6 @@ export default function InstituteSettings({
                                                         Number(
                                                             e.target.value,
                                                         ) || 0,
-                                                }))
-                                            }
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="att-due-day">
-                                            Accounts Due Day
-                                        </Label>
-                                        <Input
-                                            id="att-due-day"
-                                            type="number"
-                                            min="1"
-                                            max="28"
-                                            value={
-                                                attSettings.accounts_submission_due_day
-                                            }
-                                            onChange={(e) =>
-                                                setAttSettings((prev) => ({
-                                                    ...prev,
-                                                    accounts_submission_due_day:
-                                                        Number(
-                                                            e.target.value,
-                                                        ) || 10,
                                                 }))
                                             }
                                         />

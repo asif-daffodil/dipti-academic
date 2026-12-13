@@ -6,10 +6,10 @@ use App\Domain\FollowUp\EvaluateAttendanceFollowUpsAction;
 use App\Domain\Offerings\OfferingRosterResolver;
 use App\Enums\AttendanceStatus;
 use App\Enums\ClassSessionStatus;
-use App\Models\AttendanceMonthlySubmission;
 use App\Models\AttendanceRecord;
 use App\Models\ClassSession;
 use App\Models\Enrollment;
+use App\Models\InstituteSetting;
 use App\Models\Offering;
 use App\Models\User;
 use App\Support\AuditContext;
@@ -26,7 +26,7 @@ final class CommitAttendanceImportAction
     ) {}
 
     /**
-     * Persist parsed sessions and attendance records for matched offering enrollments, enforcing monthly locks.
+     * Persist parsed sessions and attendance records for matched offering enrollments, leaving sessions past the teacher edit window untouched.
      *
      * @return array{
      *     sheet_name: string,
@@ -68,11 +68,7 @@ final class CommitAttendanceImportAction
             $rosterByCode[strtoupper(trim($enrollment->student->student_code))] = $enrollment;
         }
 
-        $lockedMonths = AttendanceMonthlySubmission::query()
-            ->where('offering_id', $offering->id)
-            ->where('is_locked', true)
-            ->pluck('year_month')
-            ->all();
+        $settings = InstituteSetting::current()->resolvedAttendanceSettings();
 
         $fallbackDate = Carbon::parse($sheetData['metadata']['start_date'] ?? now()->toDateString());
         $now = now();
@@ -97,7 +93,7 @@ final class CommitAttendanceImportAction
             $actor,
             $sheetData,
             $rosterByCode,
-            $lockedMonths,
+            $settings,
             $fallbackDate,
             $now,
             &$sessionsCreated,
@@ -110,7 +106,7 @@ final class CommitAttendanceImportAction
                 $actor,
                 $sheetData,
                 $rosterByCode,
-                $lockedMonths,
+                $settings,
                 $fallbackDate,
                 $now,
                 &$sessionsCreated,
@@ -120,18 +116,17 @@ final class CommitAttendanceImportAction
             ): void {
                 foreach ($sheetData['sessions'] as $index => $sess) {
                     $effectiveDate = $sess['session_date'] ?? $fallbackDate->copy()->addDays($index)->toDateString();
-                    $yearMonth = substr($effectiveDate, 0, 7);
-
-                    if (in_array($yearMonth, $lockedMonths, true)) {
-                        $skippedLockedSessions++;
-
-                        continue;
-                    }
 
                     $session = ClassSession::query()
                         ->where('offering_id', $offering->id)
                         ->where('session_number', $sess['session_number'])
                         ->first();
+
+                    if ($session?->isEditLockedFor($actor, $settings)) {
+                        $skippedLockedSessions++;
+
+                        continue;
+                    }
 
                     if ($session instanceof ClassSession) {
                         $session->update([

@@ -199,16 +199,16 @@ it('serves role-aware dashboards without N+1 queries and uses proper indexes acr
         DB::table('assessment_marks')->insert($chunk);
     }
 
-    // Measure exact query count on GET /dashboard for Academic Section with 3,000 students in DB
+    // Measure exact query count on GET /reports/performance for Academic Section with 3,000 students in DB
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    $academicRes = $this->actingAs($academic)->get(route('dashboard'));
+    $academicRes = $this->actingAs($academic)->get(route('reports.performance'));
     $queryCountAcademic = count(DB::getQueryLog());
     DB::disableQueryLog();
 
     $academicRes->assertOk()->assertInertia(fn ($page) => $page
-        ->component('dashboard')
+        ->component('reports/performance')
         ->where('stats.students_count', 3000)
         ->where('analytics.role_view', UserRole::AcademicSection->value)
         ->where('analytics.kpis.risk_flagged_count', 15)
@@ -224,7 +224,7 @@ it('serves role-aware dashboards without N+1 queries and uses proper indexes acr
 
     // Course Coordinator role view
     $this->actingAs($coordinator)
-        ->get(route('dashboard'))
+        ->get(route('reports.performance'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('analytics.role_view', UserRole::CourseCoordinator->value)
@@ -234,7 +234,7 @@ it('serves role-aware dashboards without N+1 queries and uses proper indexes acr
     // Teacher sees ONLY their own offerings (teacher2 has 0 activities/attendance on offering2; teacher1 has offering1 with 15 risk-flagged)
     DB::flushQueryLog();
     DB::enableQueryLog();
-    $teacher1Res = $this->actingAs($teacher)->get(route('dashboard'));
+    $teacher1Res = $this->actingAs($teacher)->get(route('reports.performance'));
     $queryCountTeacher = count(DB::getQueryLog());
     DB::disableQueryLog();
 
@@ -248,7 +248,7 @@ it('serves role-aware dashboards without N+1 queries and uses proper indexes acr
     expect($queryCountTeacher)->toBeLessThanOrEqual(40);
 
     $this->actingAs($otherTeacher)
-        ->get(route('dashboard'))
+        ->get(route('reports.performance'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('stats.offerings_count', 1)

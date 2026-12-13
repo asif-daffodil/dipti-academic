@@ -96,7 +96,10 @@ final class IssueTranscriptAction
                 $typeLabel = (string) ($pub->payload['assessment_type_label'] ?? $pub->assessment_type->label());
                 $semesterTables[] = [
                     'semester_label' => "{$semName} ({$typeLabel})",
-                    'subjects' => $pubStu['subject_results'] ?? [],
+                    'subjects' => array_values(array_filter(
+                        $pubStu['subject_results'] ?? [],
+                        static fn (array $subject): bool => ($subject['status_code'] ?? null) !== 'NA',
+                    )),
                     'grand_total' => $this->fmtNum((float) ($pubStu['grand_total'] ?? 0)),
                     'max_total' => $this->fmtNum((float) ($pubStu['max_total'] ?? 0)),
                     'average' => number_format((float) ($pubStu['average'] ?? 0), 2, '.', ''),

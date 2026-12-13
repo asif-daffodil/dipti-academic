@@ -4,7 +4,6 @@ namespace App\Domain\Marks;
 
 use App\Domain\Grading\SubjectResultCalculator;
 use App\Domain\Offerings\OfferingRosterResolver;
-use App\Enums\EnrollmentStatus;
 use App\Enums\MarksWorkflowStatus;
 use App\Models\AssessmentMark;
 use App\Models\AssessmentScheme;
@@ -19,6 +18,7 @@ final class SaveOfferingMarksAction
     public function __construct(
         private readonly SubjectResultCalculator $calculator,
         private readonly OfferingRosterResolver $rosterResolver,
+        private readonly SyncMidMarksToFinalAction $syncMidMarks,
     ) {}
 
     /**
@@ -40,6 +40,12 @@ final class SaveOfferingMarksAction
             ]);
         }
 
+        if ($offering->mainOffering instanceof Offering && $offering->mainOffering->marks_workflow_status !== MarksWorkflowStatus::Draft) {
+            throw ValidationException::withMessages([
+                'workflow' => 'The Final sheet is already submitted. Send the Final sheet back first, then change Mid marks.',
+            ]);
+        }
+
         $scheme = $offering->resolveEffectiveScheme();
         if (! $scheme instanceof AssessmentScheme) {
             throw ValidationException::withMessages([
@@ -55,6 +61,7 @@ final class SaveOfferingMarksAction
 
         $roster = $this->rosterResolver->resolve($offering)->keyBy('id');
         $attendanceComponentKey = $this->findAttendanceComponentKey($components);
+        $midScores = $this->syncMidMarks->midScoresFor($offering);
 
         $existingMarks = AssessmentMark::query()
             ->where('offering_id', $offering->id)
@@ -75,18 +82,15 @@ final class SaveOfferingMarksAction
 
             $existing = $existingMarks->get($enrollmentId);
             $rawScores = $entry['component_scores'] ?? [];
+            if ($midScores !== null) {
+                $rawScores['mid'] = $midScores[$enrollmentId] ?? null;
+            }
 
             $rowStatus = isset($entry['status_code']) && trim((string) $entry['status_code']) !== ''
                 ? strtoupper(trim((string) $entry['status_code']))
                 : null;
 
-            if ($rowStatus === null) {
-                $rowStatus = match ($enrollment->status) {
-                    EnrollmentStatus::Do => 'DO',
-                    EnrollmentStatus::Bt => 'BT',
-                    default => null,
-                };
-            }
+            $rowStatus ??= $enrollment->status->marksCode();
 
             if ($rowStatus !== null && ! in_array($rowStatus, $validStatusTokens, true)) {
                 $validationErrors["entries.{$index}.status_code"] = "Unsupported status code [{$rowStatus}] for this scheme.";
@@ -205,6 +209,8 @@ final class SaveOfferingMarksAction
                     );
                     $saved[] = $mark;
                 }
+
+                $this->syncMidMarks->execute($offering, $actor);
 
                 return $saved;
             });

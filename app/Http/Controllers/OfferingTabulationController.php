@@ -2,28 +2,29 @@
 
 namespace App\Http\Controllers;
 
-use App\Domain\Tabulation\TabulationBuilder;
+use App\Domain\Tabulation\MarksSheetDocumentBuilder;
 use App\Domain\Tabulation\TabulationDocxExporter;
 use App\Domain\Tabulation\TabulationPdfExporter;
 use App\Domain\Tabulation\TabulationXlsxExporter;
+use App\Http\Controllers\Concerns\RespondsWithSheets;
 use App\Models\Offering;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use Inertia\Inertia;
-use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class OfferingTabulationController extends Controller
 {
-    public function show(Offering $offering, TabulationBuilder $builder): Response
+    use RespondsWithSheets;
+
+    /**
+     * Print view of the tabulation sheet in DIPTI's paper format.
+     */
+    public function show(Offering $offering, MarksSheetDocumentBuilder $sheets): View
     {
         Gate::authorize('exportTabulation', $offering);
 
-        return Inertia::render('tabulations/show', [
-            'offeringId' => $offering->id,
-            'workflowStatus' => $offering->marks_workflow_status->label(),
-            'tabulation' => $builder->build($offering),
-        ]);
+        return $this->printPage($sheets->forPrint($offering));
     }
 
     public function exportDocx(Offering $offering, TabulationDocxExporter $exporter): HttpResponse

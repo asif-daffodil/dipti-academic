@@ -31,3 +31,13 @@ test('parses DIPTI student codes and distinguishes non-codes', function () {
         ->and($parsed['batch_number'])->toBe(88)
         ->and($parsed['roll'])->toBe(9);
 });
+
+test('reads the batch from the last digits of a real DIPTI student ID', function (string $code, int $batch) {
+    expect(StudentCodeParser::looksLikeStudentCode($code))->toBeTrue()
+        ->and(StudentCodeParser::parse($code)['batch_number'])->toBe($batch);
+})->with([
+    'year, month and batch' => ['DSEP-250991-04', 91],
+    'program code with a digit' => ['D3D-251292-01', 92],
+    'year and batch' => ['DSE-260088-09', 88],
+    'three digit batch' => ['DSE-260101-09', 101],
+]);

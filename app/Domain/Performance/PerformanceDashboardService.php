@@ -132,6 +132,7 @@ final class PerformanceDashboardService
 
         // 3. Recent offerings list (max 8 rows with eager loading)
         $recentOfferings = Offering::query()
+            ->main()
             ->with(['batch:id,label', 'subject:id,name', 'semester:id,name', 'teacher:id,name'])
             ->when($isTeacher, static fn ($q) => $q->forTeacher($user))
             ->when($batchId !== null, static fn ($q) => $q->where('batch_id', $batchId))
@@ -428,7 +429,7 @@ final class PerformanceDashboardService
                 'programs_count' => Program::query()->count(),
                 'batches_count' => Batch::query()->count(),
                 'students_count' => null,
-                'offerings_count' => Offering::query()->forTeacher($user)->count(),
+                'offerings_count' => Offering::query()->main()->forTeacher($user)->count(),
                 'pending_verification_count' => Offering::query()
                     ->forTeacher($user)
                     ->where('marks_workflow_status', MarksWorkflowStatus::Draft)
@@ -443,7 +444,7 @@ final class PerformanceDashboardService
             'programs_count' => Program::query()->count(),
             'batches_count' => Batch::query()->count(),
             'students_count' => Student::query()->count(),
-            'offerings_count' => Offering::query()->count(),
+            'offerings_count' => Offering::query()->main()->count(),
             'pending_verification_count' => Offering::query()
                 ->whereIn('marks_workflow_status', [MarksWorkflowStatus::Submitted, MarksWorkflowStatus::Verified])
                 ->count(),

@@ -46,6 +46,7 @@ final class ClassActivityReportService
         $dateTo = isset($filters['date_to']) && trim((string) $filters['date_to']) !== '' ? trim((string) $filters['date_to']) : null;
 
         $offeringsQuery = Offering::query()
+            ->main()
             ->with(['batch:id,label,batch_number', 'subject:id,code,name', 'semester:id,name', 'teacher:id,name', 'programs:id,code'])
             ->latest('id');
 

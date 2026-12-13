@@ -17,28 +17,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
-use Inertia\Inertia;
-use Inertia\Response;
 
 class AttendanceImportController extends Controller
 {
-    public function index(Request $request): Response
-    {
-        Gate::authorize('viewAny', ClassSession::class);
-
-        $user = $request->user();
-        abort_if(
-            $user instanceof User && $user->role->isReadOnly(),
-            403,
-            'Read-only users cannot import attendance sheets.',
-        );
-
-        return Inertia::render('attendance/import', [
-            'offerings' => $this->offeringOptions($user),
-            'preview' => null,
-        ]);
-    }
-
     public function downloadDemo(
         Request $request,
         DemoAttendanceWorkbookGenerator $generator,
@@ -57,9 +38,9 @@ class AttendanceImportController extends Controller
             $offering = Offering::query()->findOrFail($request->integer('offering_id'));
             Gate::authorize('view', $offering);
         } elseif ($user instanceof User && $user->role === UserRole::Teacher) {
-            $offering = Offering::query()->forTeacher($user)->latest('id')->first();
+            $offering = Offering::query()->main()->forTeacher($user)->latest('id')->first();
         } else {
-            $offering = Offering::query()->latest('id')->first();
+            $offering = Offering::query()->main()->latest('id')->first();
         }
 
         $credit = $request->input('credit_mode') === AttendanceWorkbookParser::CREDIT_MODE_FIXED_2 ? 2 : 1;
@@ -74,23 +55,17 @@ class AttendanceImportController extends Controller
     public function preview(
         AttendanceImportRequest $request,
         PreviewAttendanceImportAction $action,
-    ): Response|JsonResponse {
+    ): JsonResponse {
         /** @var UploadedFile $file */
         $file = $request->file('file');
         $offering = Offering::query()->with(['batch', 'subject', 'semester'])->findOrFail($request->integer('offering_id'));
         $creditMode = (string) $request->input('credit_mode', AttendanceWorkbookParser::CREDIT_MODE_CELL_VALUE);
         $sheetName = $request->filled('sheet_name') ? (string) $request->input('sheet_name') : null;
 
-        $preview = $action->execute($file->getRealPath(), $offering, $creditMode, $sheetName);
+        /** @var User $actor */
+        $actor = $request->user();
 
-        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
-            return response()->json($preview);
-        }
-
-        return Inertia::render('attendance/import', [
-            'offerings' => $this->offeringOptions($request->user()),
-            'preview' => $preview,
-        ]);
+        return response()->json($action->execute($file->getRealPath(), $offering, $actor, $creditMode, $sheetName));
     }
 
     public function commit(
@@ -114,28 +89,12 @@ class AttendanceImportController extends Controller
         return redirect()
             ->route('attendance.show', $offering)
             ->with('success', sprintf(
-                'Imported [%s]: %d sessions created, %d updated, %d student records saved (%d skipped Follow Up sheets).',
+                'Imported %d class days from "%s".%s',
+                $result['sessions_created'] + $result['sessions_updated'],
                 $result['sheet_name'],
-                $result['sessions_created'],
-                $result['sessions_updated'],
-                $result['records_saved'],
-                count($result['skipped_sheets']),
+                $result['skipped_locked_sessions'] > 0
+                    ? " {$result['skipped_locked_sessions']} old days were left unchanged."
+                    : '',
             ));
-    }
-
-    /**
-     * @return list<array{id: int, label: string}>
-     */
-    private function offeringOptions(?User $user): array
-    {
-        $query = Offering::query()->with(['batch', 'subject', 'semester'])->latest('id');
-        if ($user instanceof User && $user->role === UserRole::Teacher) {
-            $query->forTeacher($user);
-        }
-
-        return array_values($query->get()->map(static fn (Offering $o): array => [
-            'id' => $o->id,
-            'label' => "{$o->batch->label} — {$o->subject->name} ({$o->semester->name})",
-        ])->all());
     }
 }

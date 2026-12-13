@@ -12,7 +12,6 @@ use App\Domain\Notifications\Contracts\SmsChannelInterface;
 use App\Domain\Notifications\NullEmailAlertChannel;
 use App\Domain\Notifications\NullSmsChannel;
 use App\Enums\UserRole;
-use App\Models\AttendanceMonthlySubmission;
 use App\Models\AuditLog;
 use App\Models\Batch;
 use App\Models\Certificate;
@@ -31,7 +30,6 @@ use App\Models\Subject;
 use App\Models\Track;
 use App\Models\Transcript;
 use App\Models\User;
-use App\Policies\AttendanceMonthlySubmissionPolicy;
 use App\Policies\AuditLogPolicy;
 use App\Policies\BatchPolicy;
 use App\Policies\CertificatePolicy;
@@ -128,6 +126,17 @@ class AppServiceProvider extends ServiceProvider
 
     protected function configurePolicies(): void
     {
+        Gate::define('view-teachers', static fn (User $user): bool => $user->hasRole(
+            UserRole::SuperAdmin,
+            UserRole::AcademicSection,
+            UserRole::CourseCoordinator,
+        ));
+        Gate::define('manage-teachers', static fn (User $user): bool => $user->hasRole(
+            UserRole::SuperAdmin,
+            UserRole::AcademicSection,
+        ));
+        Gate::define('export-students', static fn (User $user): bool => $user->role !== UserRole::Teacher);
+
         Gate::policy(Program::class, ProgramPolicy::class);
         Gate::policy(Track::class, TrackPolicy::class);
         Gate::policy(Subject::class, SubjectPolicy::class);
@@ -142,7 +151,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Certificate::class, CertificatePolicy::class);
         Gate::policy(ClassActivity::class, ClassActivityPolicy::class);
         Gate::policy(ClassSession::class, ClassSessionPolicy::class);
-        Gate::policy(AttendanceMonthlySubmission::class, AttendanceMonthlySubmissionPolicy::class);
         Gate::policy(FollowUpCase::class, FollowUpCasePolicy::class);
         Gate::policy(InstituteSetting::class, InstituteSettingPolicy::class);
         Gate::policy(AuditLog::class, AuditLogPolicy::class);

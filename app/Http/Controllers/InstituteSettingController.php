@@ -81,7 +81,6 @@ class InstituteSettingController extends Controller
                 ...$attendanceSettings,
                 'edit_window_hours' => (int) ($incomingAtt['edit_window_hours'] ?? $attendanceSettings['edit_window_hours']),
                 'lock_teacher_after_edit_window' => (bool) ($incomingAtt['lock_teacher_after_edit_window'] ?? $attendanceSettings['lock_teacher_after_edit_window']),
-                'accounts_submission_due_day' => (int) ($incomingAtt['accounts_submission_due_day'] ?? $attendanceSettings['accounts_submission_due_day']),
                 'default_session_credit' => (float) ($incomingAtt['default_session_credit'] ?? $attendanceSettings['default_session_credit']),
                 'round_precision' => (int) ($incomingAtt['round_precision'] ?? $attendanceSettings['round_precision']),
                 'round_mode' => (string) ($incomingAtt['round_mode'] ?? $attendanceSettings['round_mode']),

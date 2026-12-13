@@ -81,22 +81,6 @@ final class AttendanceReportExporter
         );
 
         $sheets[] = $this->buildSimpleWorksheet(
-            'Submission Compliance',
-            ['Class', 'Teacher', 'Shift', 'Month', 'Due Date', 'Status', 'Late', 'Days Late', 'Compliance'],
-            array_values(array_map(static fn (array $r): array => [
-                $r['offering_label'],
-                $r['teacher_name'],
-                $r['shift_label'],
-                $r['year_month'],
-                $r['due_date'],
-                strtoupper((string) $r['status']),
-                $r['is_late'] ? 'Yes' : 'No',
-                $r['days_late'],
-                $r['compliance_state'],
-            ], $report['submission_compliance'])),
-        );
-
-        $sheets[] = $this->buildSimpleWorksheet(
             'Absent Report',
             ['Period', 'Batch', 'Subject', 'Student ID', 'Student Name', 'Absent Count', 'Absent Dates', 'Follow-Up Case'],
             array_values(array_map(static fn (array $r): array => [
@@ -115,7 +99,7 @@ final class AttendanceReportExporter
     }
 
     /**
-     * Render formatted PDF report including DIPTI class-sheet grid, threshold summaries, and compliance.
+     * Render formatted PDF report including DIPTI class-sheet grid, and threshold summaries.
      *
      * @param  array<string, mixed>  $report
      */
@@ -232,31 +216,8 @@ final class AttendanceReportExporter
             ];
         }
 
-        if ($report['submission_compliance'] !== []) {
-            $compRows = array_values(array_map(static fn (array $r): array => [
-                ['text' => (string) $r['offering_label']],
-                ['text' => (string) $r['teacher_name']],
-                ['text' => (string) $r['year_month']],
-                ['text' => (string) $r['due_date']],
-                ['text' => (string) $r['compliance_state'], 'bold' => true, 'fill' => ($r['is_late'] || $r['is_overdue']) ? '#FEF2F2' : null],
-            ], array_slice($report['submission_compliance'], 0, 40)));
-
-            $sections[] = [
-                'title' => 'Teacher Monthly Accounts Submission Compliance',
-                'columns' => [
-                    ['label' => 'Class', 'width' => 30.0, 'align' => 'left'],
-                    ['label' => 'Teacher', 'width' => 24.0, 'align' => 'left'],
-                    ['label' => 'Month', 'width' => 12.0, 'align' => 'center'],
-                    ['label' => 'Due Date', 'width' => 14.0, 'align' => 'center'],
-                    ['label' => 'Compliance', 'width' => 20.0, 'align' => 'center'],
-                ],
-                'rows' => $compRows,
-                'repeatHeader' => true,
-            ];
-        }
-
         $spec = new PdfDocumentSpec(
-            title: 'Attendance & Compliance Report',
+            title: 'Attendance Report',
             paper: 'a4',
             orientation: 'landscape',
             securityBorder: false,
@@ -264,7 +225,7 @@ final class AttendanceReportExporter
             logoPath: $logoPath,
             headerLines: [
                 ['text' => $settings->institute_name, 'size' => 13, 'bold' => true, 'align' => 'center'],
-                ['text' => 'Attendance, Threshold & Submission Compliance Report', 'size' => 10, 'bold' => true, 'align' => 'center'],
+                ['text' => 'Attendance & Threshold Report', 'size' => 10, 'bold' => true, 'align' => 'center'],
                 ['text' => 'Generated on '.now()->format('d F Y, H:i'), 'size' => 8, 'bold' => false, 'align' => 'center'],
             ],
             metaRows: $metaRows,

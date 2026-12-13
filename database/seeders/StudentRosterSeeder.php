@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Domain\Offerings\EnsureMidSheetAction;
 use App\Enums\AccountsStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\MarksWorkflowStatus;
@@ -44,7 +45,6 @@ class StudentRosterSeeder extends Seeder
         $js = Subject::query()->where('code', 'JS101')->firstOrFail();
 
         $scheme2026 = AssessmentScheme::query()->where('code', '2026-component')->firstOrFail();
-        $schemeMid = AssessmentScheme::query()->where('code', '2026-mid-term')->firstOrFail();
 
         $teacher1 = User::query()->where('email', 'teacher@dipti.com.bd')->firstOrFail();
         $teacher2 = User::query()->where('email', 'teacher2@dipti.com.bd')->firstOrFail();
@@ -73,17 +73,17 @@ class StudentRosterSeeder extends Seeder
         );
         $offeringNode->programs()->syncWithoutDetaching([$dse->id, $dwec->id]);
 
-        $offeringReactMid = Offering::query()->firstOrCreate(
+        $offeringReact = Offering::query()->firstOrCreate(
             [
                 'batch_id' => $batch91->id,
                 'subject_id' => $react->id,
                 'semester_id' => $sem1->id,
-                'assessment_type' => OfferingAssessmentType::MidTerm,
+                'assessment_type' => OfferingAssessmentType::Final,
             ],
             [
                 'teacher_id' => $teacher2->id,
                 'track_id' => null,
-                'assessment_scheme_id' => $schemeMid->id,
+                'assessment_scheme_id' => $scheme2026->id,
                 'shift' => OfferingShift::Morning,
                 'schedule' => 'Mon / Wed 10:00 AM - 12:30 PM',
                 'room' => 'Lab-104',
@@ -95,7 +95,7 @@ class StudentRosterSeeder extends Seeder
                 'marks_workflow_status' => MarksWorkflowStatus::Draft,
             ],
         );
-        $offeringReactMid->programs()->syncWithoutDetaching([$dwec->id]);
+        $offeringReact->programs()->syncWithoutDetaching([$dwec->id]);
 
         $offeringJs = Offering::query()->firstOrCreate(
             [
@@ -206,7 +206,7 @@ class StudentRosterSeeder extends Seeder
         ]);
 
         $offeringNode->enrollments()->syncWithoutDetaching([$sourceEnrollment->id => ['status' => 'enrolled']]);
-        $offeringReactMid->enrollments()->syncWithoutDetaching([$targetEnrollment->id => ['status' => 'enrolled']]);
+        $offeringReact->enrollments()->syncWithoutDetaching([$targetEnrollment->id => ['status' => 'enrolled']]);
 
         for ($j = 1; $j <= 5; $j++) {
             $code = sprintf('DWEC-260091-%02d', $j);
@@ -234,7 +234,12 @@ class StudentRosterSeeder extends Seeder
                 ],
             );
 
-            $offeringReactMid->enrollments()->syncWithoutDetaching([$enrollment->id => ['status' => 'enrolled']]);
+            $offeringReact->enrollments()->syncWithoutDetaching([$enrollment->id => ['status' => 'enrolled']]);
+        }
+
+        $ensureMidSheet = app(EnsureMidSheetAction::class);
+        foreach ([$offeringNode, $offeringReact, $offeringJs] as $class) {
+            $ensureMidSheet->execute($class);
         }
     }
 }

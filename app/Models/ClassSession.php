@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ClassSessionStatus;
+use App\Enums\UserRole;
 use App\Models\Concerns\Auditable;
 use Carbon\CarbonInterface;
 use Database\Factories\ClassSessionFactory;
@@ -117,5 +118,17 @@ class ClassSession extends Model
         $now = $referenceNow ?? now();
 
         return $anchor->diffInSeconds($now, false) > ($hours * 3600);
+    }
+
+    /**
+     * Teachers lose edit access once the window closes; coordinators and the Academic Section keep it.
+     *
+     * @param  array{edit_window_hours: int, lock_teacher_after_edit_window: bool}  $settings
+     */
+    public function isEditLockedFor(?User $user, array $settings): bool
+    {
+        return $user?->role === UserRole::Teacher
+            && $settings['lock_teacher_after_edit_window']
+            && $this->isOutsideEditWindow($settings['edit_window_hours']);
     }
 }

@@ -8,6 +8,7 @@ use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CertificateVerificationController;
 use App\Http\Controllers\ClassActivityController;
 use App\Http\Controllers\ClassActivityReportController;
+use App\Http\Controllers\ClassResultController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\FollowUpController;
@@ -15,14 +16,17 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OfferingController;
 use App\Http\Controllers\OfferingMarksController;
 use App\Http\Controllers\OfferingTabulationController;
+use App\Http\Controllers\PerformanceController;
 use App\Http\Controllers\ProgramController;
 use App\Http\Controllers\PublishedResultSnapshotController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ResultRunController;
 use App\Http\Controllers\RosterImportController;
 use App\Http\Controllers\SemesterController;
+use App\Http\Controllers\SheetModuleController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
+use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TranscriptController;
 use App\Http\Controllers\TranscriptVerificationController;
@@ -47,6 +51,17 @@ Route::get('verify/{code}', [CertificateVerificationController::class, 'show'])
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::inertia('more', 'more')->name('more');
+
+    // Demo sheet, import, Excel export and print for every list
+    Route::get('sheets/{module}/demo', [SheetModuleController::class, 'demo'])->name('sheets.demo');
+    Route::get('sheets/{module}/export', [SheetModuleController::class, 'export'])->name('sheets.export');
+    Route::get('sheets/{module}/print', [SheetModuleController::class, 'print'])->name('sheets.print');
+    Route::post('sheets/{module}/import', [SheetModuleController::class, 'import'])->name('sheets.import');
+
+    Route::get('teachers', [TeacherController::class, 'index'])->name('teachers.index');
+    Route::post('teachers', [TeacherController::class, 'store'])->name('teachers.store');
+    Route::patch('teachers/{teacher}', [TeacherController::class, 'update'])->name('teachers.update');
 
     // M1 Catalog & Roster
     Route::resource('programs', ProgramController::class)->only(['index', 'store', 'update', 'destroy']);
@@ -60,9 +75,20 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('enrollments/{enrollment}/transfer', [EnrollmentController::class, 'transfer'])
         ->name('enrollments.transfer');
 
-    Route::resource('offerings', OfferingController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+    // A class is stored as an "offering"; people only ever see "class"
+    Route::resource('classes', OfferingController::class)
+        ->only(['index', 'show', 'store', 'update', 'destroy'])
+        ->names('offerings')
+        ->parameters(['classes' => 'offering']);
+    Route::get('classes/{offering}/mid', [OfferingController::class, 'mid'])->name('offerings.mid');
 
-    Route::get('roster-imports', [RosterImportController::class, 'index'])->name('roster-imports.index');
+    // Addresses used before the menu was simplified
+    Route::redirect('offerings', '/classes');
+    Route::redirect('offerings/{offering}', '/classes/{offering}');
+    Route::redirect('marks', '/classes');
+    Route::redirect('attendance', '/classes');
+    Route::redirect('roster-imports', '/students');
+
     Route::post('roster-imports/preview', [RosterImportController::class, 'preview'])->name('roster-imports.preview');
     Route::post('roster-imports/commit', [RosterImportController::class, 'store'])->name('roster-imports.commit');
     Route::post('roster-imports/errors', [RosterImportController::class, 'downloadErrors'])->name('roster-imports.errors');
@@ -70,8 +96,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
 
     // M3 Teacher Marks Entry, Workflow & Tabulation
-    Route::get('marks', [OfferingMarksController::class, 'index'])->name('marks.index');
     Route::get('marks/{offering}', [OfferingMarksController::class, 'edit'])->name('marks.edit');
+    Route::get('marks/{offering}/demo', [OfferingMarksController::class, 'demo'])->name('marks.demo');
+    Route::post('marks/{offering}/import', [OfferingMarksController::class, 'import'])->name('marks.import');
     Route::post('marks/{offering}/save', [OfferingMarksController::class, 'save'])->name('marks.save');
     Route::post('marks/{offering}/sync-attendance', [OfferingMarksController::class, 'syncAttendance'])
         ->name('marks.sync-attendance');
@@ -84,7 +111,12 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('tabulations/{offering}/pdf', [OfferingTabulationController::class, 'exportPdf'])->name('tabulations.pdf');
 
     // M4 Semester Result Generation & Published Snapshots
-    Route::get('results', [ResultRunController::class, 'index'])->name('results.index');
+    Route::get('results', [ClassResultController::class, 'index'])->name('results.index');
+    Route::get('results/sheet/demo', [ClassResultController::class, 'demo'])->name('results.sheet.demo');
+    Route::get('results/sheet/export', [ClassResultController::class, 'export'])->name('results.sheet.export');
+    Route::get('results/sheet/print', [ClassResultController::class, 'print'])->name('results.sheet.print');
+    Route::post('results/sheet/import', [ClassResultController::class, 'import'])->name('results.sheet.import');
+    Route::post('results/sheet/publish', [ClassResultController::class, 'publish'])->name('results.sheet.publish');
     Route::post('results/generate', [ResultRunController::class, 'generate'])->name('results.generate');
     Route::get('results/runs/{resultRun}/students/{student}', [ResultRunController::class, 'showStudentResult'])
         ->name('results.student');
@@ -120,22 +152,17 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('certificates/bulk-export/{bulkExport}/download', [CertificateController::class, 'downloadBulkZip'])
         ->name('certificates.bulk-download');
 
-    // M7 Attendance Capture, Importer & Monthly Accounts Submissions
-    Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+    // M7 Attendance Capture & Importer
     Route::get('attendance/{offering}', [AttendanceController::class, 'show'])->name('attendance.show');
+    Route::get('attendance/{offering}/export', [AttendanceController::class, 'export'])->name('attendance.export');
+    Route::get('attendance/{offering}/print', [AttendanceController::class, 'print'])->name('attendance.print');
     Route::post('attendance/{offering}/sessions', [AttendanceController::class, 'storeSession'])
         ->name('attendance.sessions.store');
     Route::post('attendance/sessions/{session}/save', [AttendanceController::class, 'saveAttendance'])
         ->name('attendance.sessions.save');
     Route::post('attendance/{offering}/config', [AttendanceController::class, 'updateConfig'])
         ->name('attendance.config.update');
-    Route::post('attendance/{offering}/monthly-submissions', [AttendanceController::class, 'submitMonthly'])
-        ->name('attendance.monthly.submit');
-    Route::post('attendance/monthly-submissions/{submission}/unlock', [AttendanceController::class, 'unlockMonthly'])
-        ->name('attendance.monthly.unlock');
 
-    Route::get('attendance-imports', [AttendanceImportController::class, 'index'])
-        ->name('attendance-imports.index');
     Route::get('attendance-imports/demo', [AttendanceImportController::class, 'downloadDemo'])
         ->name('attendance-imports.demo');
     Route::post('attendance-imports/preview', [AttendanceImportController::class, 'preview'])
@@ -144,6 +171,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->name('attendance-imports.commit');
 
     // M8 Reports, Absentee Threshold Detection & Follow-Up Module
+    Route::get('reports/performance', PerformanceController::class)->name('reports.performance');
     Route::get('reports/attendance', [ReportController::class, 'index'])->name('reports.attendance.index');
     Route::get('reports/attendance/xlsx', [ReportController::class, 'exportXlsx'])->name('reports.attendance.xlsx');
     Route::get('reports/attendance/pdf', [ReportController::class, 'exportPdf'])->name('reports.attendance.pdf');

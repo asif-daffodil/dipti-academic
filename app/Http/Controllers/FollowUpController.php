@@ -60,7 +60,7 @@ class FollowUpController extends Controller
             'cases' => $cases,
             'importPreview' => null,
             'students' => Student::query()->orderBy('student_code')->limit(150)->get(['id', 'student_code', 'name', 'phone']),
-            'offerings' => Offering::query()->with(['batch', 'subject'])->latest('id')->get()
+            'offerings' => Offering::query()->main()->with(['batch', 'subject'])->latest('id')->get()
                 ->map(static fn (Offering $o): array => [
                     'id' => $o->id,
                     'label' => "{$o->batch->label} — {$o->subject->name}",
@@ -193,7 +193,7 @@ class FollowUpController extends Controller
             'cases' => FollowUpCase::query()->with(['student', 'assignee:id,name', 'logs'])->latest('id')->paginate(20),
             'importPreview' => $preview,
             'students' => Student::query()->orderBy('student_code')->limit(150)->get(['id', 'student_code', 'name', 'phone']),
-            'offerings' => Offering::query()->with(['batch', 'subject'])->latest('id')->get()
+            'offerings' => Offering::query()->main()->with(['batch', 'subject'])->latest('id')->get()
                 ->map(static fn (Offering $o): array => [
                     'id' => $o->id,
                     'label' => "{$o->batch->label} — {$o->subject->name}",

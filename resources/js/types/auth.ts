@@ -38,6 +38,7 @@ export type AuthPermissions = {
     issueCertificates: boolean;
     viewAuditLogs: boolean;
     manageSettings: boolean;
+    viewTeachers: boolean;
     viewCatalog: boolean;
     viewReports: boolean;
     viewActivities: boolean;

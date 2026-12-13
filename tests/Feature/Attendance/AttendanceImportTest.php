@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\UserRole;
 use App\Models\AssessmentMark;
@@ -18,12 +19,17 @@ use App\Support\Spreadsheets\XlsxWriter;
 use Database\Seeders\AssessmentSchemeSeeder;
 use Database\Seeders\InstituteSettingSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 
 beforeEach(function () {
     $this->seed([
         AssessmentSchemeSeeder::class,
         InstituteSettingSeeder::class,
     ]);
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
 });
 
 /**
@@ -266,4 +272,41 @@ test('authorized users can download a ready-to-import demo attendance XLSX while
         ->and($previewRes['skipped_sheets'])->toHaveCount(1);
 
     @unlink((string) $tmp);
+});
+
+test('a teacher cannot overwrite sessions past the edit window by re-importing, while a coordinator can', function () {
+    Carbon::setTestNow('2026-05-03 10:00:00');
+
+    $teacher = User::factory()->withRole(UserRole::Teacher)->create();
+    $coordinator = User::factory()->withRole(UserRole::CourseCoordinator)->create();
+    $batch = Batch::factory()->create(['batch_number' => 950]);
+    $offering = Offering::factory()->create(['batch_id' => $batch->id, 'teacher_id' => $teacher->id]);
+    $student = Student::factory()->create(['student_code' => 'DSE-260950-01']);
+    Enrollment::factory()->create(['student_id' => $student->id, 'batch_id' => $batch->id, 'status' => EnrollmentStatus::Active]);
+
+    $import = fn (): array => [
+        'file' => buildAnonymizedAttendanceWorkbook(),
+        'offering_id' => $offering->id,
+        'sheet_name' => 'WebDev - A',
+    ];
+
+    $this->actingAs($teacher)->postJson(route('attendance-imports.commit'), $import())->assertOk();
+    AttendanceRecord::query()->update(['status' => AttendanceStatus::Absent, 'credit' => 0]);
+
+    Carbon::setTestNow('2026-05-11 10:00:00');
+    $this->actingAs($teacher)->postJson(route('attendance-imports.preview'), $import())
+        ->assertOk()
+        ->assertJsonPath('reconciliation.locked_sessions_count', 3)
+        ->assertJsonPath('sessions_preview.0.edit_locked', true);
+    $this->actingAs($teacher)->postJson(route('attendance-imports.commit'), $import())
+        ->assertOk()
+        ->assertJsonPath('sessions_updated', 0)
+        ->assertJsonPath('skipped_locked_sessions', 3);
+    expect(AttendanceRecord::query()->where('status', AttendanceStatus::Present)->count())->toBe(0);
+
+    $this->actingAs($coordinator)->postJson(route('attendance-imports.commit'), $import())
+        ->assertOk()
+        ->assertJsonPath('sessions_updated', 3)
+        ->assertJsonPath('skipped_locked_sessions', 0);
+    expect(AttendanceRecord::query()->where('status', AttendanceStatus::Present)->count())->toBe(3);
 });

@@ -6,6 +6,7 @@ use App\Enums\MarksWorkflowStatus;
 use App\Enums\OfferingAssessmentType;
 use App\Enums\OfferingShift;
 use App\Enums\OfferingStatus;
+use App\Enums\UserRole;
 use App\Models\Concerns\Auditable;
 use Database\Factories\OfferingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,11 +16,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $main_offering_id
  * @property int $batch_id
  * @property int $subject_id
  * @property int $semester_id
@@ -52,8 +55,11 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $teacher
  * @property-read Track|null $track
  * @property-read AssessmentScheme|null $assessmentScheme
+ * @property-read Offering|null $mainOffering
+ * @property-read Offering|null $midSheet
  */
 #[Fillable([
+    'main_offering_id',
     'batch_id',
     'subject_id',
     'semester_id',
@@ -113,6 +119,28 @@ class Offering extends Model
     }
 
     /**
+     * Limit to classes themselves, leaving out the Mid sheets that belong to them.
+     *
+     * @param  Builder<Offering>  $query
+     * @return Builder<Offering>
+     */
+    public function scopeMain(Builder $query): Builder
+    {
+        return $query->whereNull('main_offering_id');
+    }
+
+    /**
+     * Limit a teacher to their own classes; every other role sees all of them.
+     *
+     * @param  Builder<Offering>  $query
+     * @return Builder<Offering>
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        return $user->role === UserRole::Teacher ? $query->where('teacher_id', $user->id) : $query;
+    }
+
+    /**
      * Resolve effective assessment scheme (applying any configured variant and Mid-Term filtering).
      */
     public function resolveEffectiveScheme(): ?AssessmentScheme
@@ -134,6 +162,36 @@ class Offering extends Model
         }
 
         return $scheme;
+    }
+
+    /**
+     * Whether this class has a separate Mid exam that feeds its Final sheet.
+     */
+    public function hasMidExam(): bool
+    {
+        if ($this->assessment_type !== OfferingAssessmentType::Final) {
+            return false;
+        }
+
+        return isset($this->resolveEffectiveScheme()?->definition['components']['mid']);
+    }
+
+    /**
+     * The class a Mid sheet belongs to (null on the class itself).
+     *
+     * @return BelongsTo<Offering, $this>
+     */
+    public function mainOffering(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'main_offering_id');
+    }
+
+    /**
+     * @return HasOne<Offering, $this>
+     */
+    public function midSheet(): HasOne
+    {
+        return $this->hasOne(self::class, 'main_offering_id');
     }
 
     /**
@@ -256,8 +314,6 @@ class Offering extends Model
      * @return array{
      *     edit_window_hours: int,
      *     lock_teacher_after_edit_window: bool,
-     *     accounts_submission_due_day: int,
-     *     accounts_deadline_mode: string,
      *     default_session_credit: float,
      *     default_duration_minutes: int,
      *     late_credit_factor: float,

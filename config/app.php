@@ -69,6 +69,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Institute Timezone
+    |--------------------------------------------------------------------------
+    |
+    | Times are stored in UTC. This is the local time at the institute, used to
+    | decide which class day "today" is and to show times to people.
+    |
+    */
+
+    'institute_timezone' => 'Asia/Dhaka',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

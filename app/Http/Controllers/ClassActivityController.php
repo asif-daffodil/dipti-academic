@@ -36,6 +36,7 @@ class ClassActivityController extends Controller
 
         $user = $request->user();
         $query = Offering::query()
+            ->main()
             ->with(['batch:id,label,batch_number', 'subject:id,code,name', 'semester:id,name', 'teacher:id,name', 'assessmentScheme:id,code,name'])
             ->withCount(['classActivities'])
             ->latest('id');

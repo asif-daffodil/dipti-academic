@@ -1,6 +1,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { SetupHeader } from '@/components/setup-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -101,20 +102,13 @@ export default function SubjectsIndex({
         <>
             <Head title="Subjects" />
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-2xl font-semibold">Subjects</h1>
-                        <p className="text-sm text-muted-foreground">
-                            Course subjects offered across DIPTI batches and
-                            semesters.
-                        </p>
-                    </div>
+                <SetupHeader title="Subjects" module="subjects">
                     {canManage && (
-                        <Button onClick={openCreate}>
-                            <Plus className="mr-2 h-4 w-4" /> New Subject
+                        <Button size="sm" onClick={openCreate}>
+                            <Plus /> New subject
                         </Button>
                     )}
-                </div>
+                </SetupHeader>
 
                 <div className="flex gap-2">
                     <Input

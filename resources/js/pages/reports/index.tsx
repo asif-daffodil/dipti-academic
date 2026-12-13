@@ -1,11 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    AlertTriangle,
-    Download,
-    FileSpreadsheet,
-    FileText,
-    RefreshCw,
-} from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -145,20 +139,6 @@ type ReportPayload = {
         absent_dates: string[];
         open_case_id: number | null;
         open_case_status: string | null;
-    }>;
-    submission_compliance: Array<{
-        offering_id: number;
-        offering_label: string;
-        teacher_name: string;
-        shift_label: string;
-        year_month: string;
-        due_date: string;
-        status: string;
-        is_locked: boolean;
-        is_late: boolean;
-        days_late: number;
-        is_overdue: boolean;
-        compliance_state: string;
     }>;
     absent_report: Array<{
         period_key: string;
@@ -534,10 +514,6 @@ export default function ReportsIndex({
                         </TabsTrigger>
                         <TabsTrigger value="absent_report">
                             Absent Report ({report.absent_report.length})
-                        </TabsTrigger>
-                        <TabsTrigger value="compliance">
-                            Teacher Compliance (
-                            {report.submission_compliance.length})
                         </TabsTrigger>
                     </TabsList>
 
@@ -1092,85 +1068,6 @@ export default function ReportsIndex({
                                                 </TableCell>
                                             </TableRow>
                                         ))}
-                                    </TableBody>
-                                </Table>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-
-                    <TabsContent value="compliance">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>
-                                    Teacher Monthly Submission Compliance (Due
-                                    Day 10)
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Class</TableHead>
-                                            <TableHead>Teacher</TableHead>
-                                            <TableHead>Month</TableHead>
-                                            <TableHead>Due Date</TableHead>
-                                            <TableHead>Status</TableHead>
-                                            <TableHead>Compliance</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {report.submission_compliance.map(
-                                            (c, idx) => (
-                                                <TableRow key={idx}>
-                                                    <TableCell className="font-medium">
-                                                        {c.offering_label}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {c.teacher_name}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {c.year_month}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {c.due_date}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <Badge
-                                                            variant={
-                                                                c.is_locked
-                                                                    ? 'default'
-                                                                    : 'outline'
-                                                            }
-                                                        >
-                                                            {c.is_locked
-                                                                ? 'Locked'
-                                                                : 'Open'}
-                                                        </Badge>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <Badge
-                                                            variant={
-                                                                c.is_late ||
-                                                                c.is_overdue
-                                                                    ? 'destructive'
-                                                                    : c.is_locked
-                                                                      ? 'secondary'
-                                                                      : 'outline'
-                                                            }
-                                                        >
-                                                            {c.is_late ||
-                                                            c.is_overdue ? (
-                                                                <AlertTriangle className="mr-1 h-3 w-3" />
-                                                            ) : null}
-                                                            {c.compliance_state}
-                                                            {c.is_late
-                                                                ? ` (+${c.days_late}d)`
-                                                                : ''}
-                                                        </Badge>
-                                                    </TableCell>
-                                                </TableRow>
-                                            ),
-                                        )}
                                     </TableBody>
                                 </Table>
                             </CardContent>

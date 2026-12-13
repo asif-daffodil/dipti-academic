@@ -2,9 +2,6 @@
 
 namespace App\Domain\Results;
 
-use App\Domain\Grading\OverallResultCalculator;
-use App\Domain\Grading\SubjectResultCalculator;
-use App\Enums\EnrollmentStatus;
 use App\Enums\OfferingAssessmentType;
 use App\Enums\ResultRunStatus;
 use App\Models\AssessmentMark;
@@ -20,8 +17,7 @@ use RuntimeException;
 final class GenerateSemesterResultsAction
 {
     public function __construct(
-        private readonly SubjectResultCalculator $subjectCalculator,
-        private readonly OverallResultCalculator $overallCalculator,
+        private readonly BatchResultCalculator $batchCalculator,
     ) {}
 
     /**
@@ -114,136 +110,21 @@ final class GenerateSemesterResultsAction
             }
         }
 
-        // Resolve representative overall scheme from run override or first approved offering
-        $primaryScheme = $run->assessmentScheme;
-        $schemesByOffering = [];
-        foreach ($approvedOfferings as $offering) {
-            $resolved = $offering->resolveEffectiveScheme();
-            if (! $resolved instanceof AssessmentScheme) {
-                throw new RuntimeException("Approved class [{$offering->id}] has no assessment scheme.");
-            }
-            $schemesByOffering[$offering->id] = $resolved;
-            $primaryScheme ??= $resolved;
-        }
-
+        $primaryScheme = $run->assessmentScheme ?? $approvedOfferings->first()->resolveEffectiveScheme();
         if (! $primaryScheme instanceof AssessmentScheme) {
             throw new RuntimeException('Unable to resolve overall assessment scheme.');
         }
 
-        $computedStudentRows = [];
-        $gradeDistribution = [];
-        $doCount = 0;
-        $btCount = 0;
-        $enaCount = 0;
-        $appearedCount = 0;
-        $passedCount = 0;
-        $failedCount = 0;
+        $computedStudentRows = $this->batchCalculator->calculate($approvedOfferings, $enrollments, $primaryScheme);
 
-        foreach ($enrollments as $enrollment) {
-            $subjectResultObjects = [];
-            $subjectPayloadRows = [];
-            $hasEnaSubject = false;
-
-            foreach ($approvedOfferings as $offering) {
-                $scheme = $schemesByOffering[$offering->id];
-                $offeringMarks = $marksByOfferingAndEnrollment->get($offering->id);
-                $mark = ($offeringMarks !== null && $offeringMarks->has($enrollment->id))
-                    ? $offeringMarks->get($enrollment->id)
-                    : null;
-
-                $calcInput = $mark instanceof AssessmentMark ? $mark->component_scores : [];
-                $explicitStatus = $mark instanceof AssessmentMark ? $mark->status_code : null;
-                if ($explicitStatus === null) {
-                    $explicitStatus = match ($enrollment->status) {
-                        EnrollmentStatus::Do => 'DO',
-                        EnrollmentStatus::Bt => 'BT',
-                        default => null,
-                    };
-                }
-                if ($explicitStatus !== null) {
-                    $calcInput['status'] = $explicitStatus;
-                }
-
-                $subjectResult = $this->subjectCalculator->calculate($scheme, $calcInput);
-                if ($subjectResult->status === 'ENA') {
-                    $hasEnaSubject = true;
-                }
-
-                $subjectResultObjects[] = $subjectResult;
-
-                $groupTotalsFormatted = [];
-                foreach ($subjectResult->groupTotals as $groupKey => $groupObj) {
-                    $groupTotalsFormatted[$groupKey] = [
-                        'label' => $groupObj->label,
-                        'raw' => $groupObj->rawSum,
-                        'scaled' => $groupObj->weightedScore,
-                        'weight' => $groupObj->weight,
-                    ];
-                }
-
-                $subjectPayloadRows[] = [
-                    'offering_id' => $offering->id,
-                    'subject_id' => $offering->subject_id,
-                    'subject_code' => $offering->subject->code,
-                    'subject_name' => $offering->subject->name,
-                    'scheme_code' => $scheme->code,
-                    'scheme_version' => $scheme->version,
-                    'component_scores' => $mark instanceof AssessmentMark ? $mark->component_scores : [],
-                    'group_totals' => $groupTotalsFormatted,
-                    'total' => $subjectResult->total,
-                    'grade' => $subjectResult->grade,
-                    'passed' => $subjectResult->passed,
-                    'status_code' => $subjectResult->status,
-                    'excluded_from_overall' => $subjectResult->excludedFromOverall,
-                    'reasons' => $subjectResult->reasons,
-                ];
-            }
-
-            $overall = $this->overallCalculator->calculate($primaryScheme, $subjectResultObjects);
-
-            $overallStatusCode = 'PASS';
-            if ($enrollment->status === EnrollmentStatus::Do) {
-                $overallStatusCode = 'DO';
-                $doCount++;
-            } elseif ($enrollment->status === EnrollmentStatus::Bt) {
-                $overallStatusCode = 'BT';
-                $btCount++;
-            } elseif ($hasEnaSubject) {
-                $overallStatusCode = 'ENA';
-                $enaCount++;
-            } else {
-                $appearedCount++;
-                if ($overall->passed) {
-                    $overallStatusCode = 'PASS';
-                    $passedCount++;
-                } else {
-                    $overallStatusCode = 'FAIL';
-                    $failedCount++;
-                }
-            }
-
-            $finalGrade = match ($overallStatusCode) {
-                'DO' => 'DO',
-                'BT' => 'BT',
-                'ENA' => 'ENA',
-                default => $overall->grade,
-            };
-
-            $gradeDistribution[$finalGrade] = ($gradeDistribution[$finalGrade] ?? 0) + 1;
-
-            $computedStudentRows[] = [
-                'enrollment_id' => $enrollment->id,
-                'student_id' => $enrollment->student_id,
-                'subject_results' => $subjectPayloadRows,
-                'grand_total' => $overall->grandTotal,
-                'max_total' => $overall->maxTotal,
-                'average' => $overall->average,
-                'grade' => $finalGrade,
-                'passed' => $overallStatusCode === 'PASS',
-                'status_code' => $overallStatusCode,
-                'reasons' => $overall->reasons,
-            ];
-        }
+        $gradeDistribution = array_count_values(array_column($computedStudentRows, 'grade'));
+        $statusCounts = array_count_values(array_column($computedStudentRows, 'status_code'));
+        $doCount = $statusCounts['DO'] ?? 0;
+        $btCount = $statusCounts['BT'] ?? 0;
+        $enaCount = $statusCounts['ENA'] ?? 0;
+        $passedCount = $statusCounts['PASS'] ?? 0;
+        $failedCount = $statusCounts['FAIL'] ?? 0;
+        $appearedCount = $passedCount + $failedCount;
 
         $totalStudents = count($computedStudentRows);
         $denominator = max(1, $appearedCount + $enaCount);

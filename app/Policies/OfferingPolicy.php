@@ -71,6 +71,11 @@ class OfferingPolicy
         return $user->hasRole(UserRole::SuperAdmin, UserRole::AcademicSection);
     }
 
+    public function acceptMarks(User $user, Offering $offering): bool
+    {
+        return $user->hasRole(UserRole::SuperAdmin, UserRole::AcademicSection, UserRole::CourseCoordinator);
+    }
+
     public function lockMarks(User $user, Offering $offering): bool
     {
         return $user->hasRole(UserRole::SuperAdmin, UserRole::AcademicSection);

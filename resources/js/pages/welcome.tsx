@@ -35,7 +35,7 @@ const features: Feature[] = [
     {
         title: 'Attendance',
         description:
-            'One-tap class attendance, workbook import and monthly submission to Accounts.',
+            'One-tap class attendance, workbook import and attendance reports.',
         icon: CalendarCheck,
     },
     {

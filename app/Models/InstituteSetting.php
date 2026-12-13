@@ -83,8 +83,6 @@ class InstituteSetting extends Model
      * @return array{
      *     edit_window_hours: int,
      *     lock_teacher_after_edit_window: bool,
-     *     accounts_submission_due_day: int,
-     *     accounts_deadline_mode: string,
      *     default_session_credit: float,
      *     default_duration_minutes: int,
      *     late_credit_factor: float,
@@ -101,10 +99,8 @@ class InstituteSetting extends Model
         $overrides = $this->attendance_settings ?? [];
 
         return [
-            'edit_window_hours' => max(0, (int) ($overrides['edit_window_hours'] ?? $defaults['edit_window_hours'] ?? 48)),
-            'lock_teacher_after_edit_window' => (bool) ($overrides['lock_teacher_after_edit_window'] ?? $defaults['lock_teacher_after_edit_window'] ?? false),
-            'accounts_submission_due_day' => max(1, min(28, (int) ($overrides['accounts_submission_due_day'] ?? $defaults['accounts_submission_due_day'] ?? 10))),
-            'accounts_deadline_mode' => (string) ($overrides['accounts_deadline_mode'] ?? $defaults['accounts_deadline_mode'] ?? 'following_month'),
+            'edit_window_hours' => max(0, (int) ($overrides['edit_window_hours'] ?? $defaults['edit_window_hours'] ?? 168)),
+            'lock_teacher_after_edit_window' => (bool) ($overrides['lock_teacher_after_edit_window'] ?? $defaults['lock_teacher_after_edit_window'] ?? true),
             'default_session_credit' => max(0.25, (float) ($overrides['default_session_credit'] ?? $defaults['default_session_credit'] ?? 1.0)),
             'default_duration_minutes' => max(15, (int) ($overrides['default_duration_minutes'] ?? $defaults['default_duration_minutes'] ?? 120)),
             'late_credit_factor' => max(0.0, min(1.0, (float) ($overrides['late_credit_factor'] ?? $defaults['late_credit_factor'] ?? 1.0))),

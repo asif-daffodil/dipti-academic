@@ -2,19 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\OfferingAssessmentType;
+use App\Domain\Offerings\ClassHeaderBuilder;
+use App\Domain\Offerings\ClassListBuilder;
+use App\Domain\Offerings\EnsureMidSheetAction;
+use App\Domain\Offerings\OfferingRosterResolver;
+use App\Domain\Offerings\SaveClassAction;
+use App\Enums\ClassSessionStatus;
 use App\Enums\OfferingShift;
 use App\Enums\OfferingStatus;
 use App\Enums\UserRole;
 use App\Http\Requests\StoreOfferingRequest;
 use App\Http\Requests\UpdateOfferingRequest;
-use App\Models\AssessmentScheme;
 use App\Models\Batch;
+use App\Models\Enrollment;
 use App\Models\Offering;
 use App\Models\Program;
 use App\Models\Semester;
 use App\Models\Subject;
-use App\Models\Track;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,110 +28,125 @@ use Inertia\Response;
 
 class OfferingController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, ClassListBuilder $classList): Response
     {
         Gate::authorize('viewAny', Offering::class);
 
+        /** @var User $user */
         $user = $request->user();
-        $search = trim((string) $request->string('search'));
         $batchId = $request->integer('batch_id');
         $semesterId = $request->integer('semester_id');
 
-        $query = Offering::query()
-            ->with(['batch', 'subject', 'semester', 'teacher', 'track', 'assessmentScheme', 'programs']);
-
-        if ($user instanceof User && $user->role === UserRole::Teacher) {
-            $query->forTeacher($user);
-        }
-
-        $offerings = $query
-            ->when($search !== '', function ($q) use ($search): void {
-                $q->whereHas('subject', fn ($sq) => $sq
-                    ->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%"));
-            })
-            ->when($batchId > 0, fn ($q) => $q->where('batch_id', $batchId))
-            ->when($semesterId > 0, fn ($q) => $q->where('semester_id', $semesterId))
-            ->latest('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        return Inertia::render('offerings/index', [
-            'offerings' => $offerings,
+        return Inertia::render('classes/index', [
+            'classes' => $classList->build(Offering::query()
+                ->main()
+                ->visibleTo($user)
+                ->when($batchId > 0, fn ($query) => $query->where('batch_id', $batchId))
+                ->when($semesterId > 0, fn ($query) => $query->where('semester_id', $semesterId))
+                ->orderByDesc('batch_id')
+                ->orderBy('semester_id')
+                ->orderBy('id')),
             'filters' => [
-                'search' => $search,
                 'batch_id' => $batchId > 0 ? $batchId : null,
                 'semester_id' => $semesterId > 0 ? $semesterId : null,
             ],
-            'batches' => Batch::query()->orderByDesc('batch_number')->get(['id', 'batch_number', 'label']),
-            'subjects' => Subject::query()->orderBy('name')->get(['id', 'code', 'name']),
-            'semesters' => Semester::query()->orderBy('sequence_order')->get(['id', 'code', 'name']),
-            'teachers' => User::query()
-                ->whereIn('role', [UserRole::Teacher->value, UserRole::CourseCoordinator->value, UserRole::SuperAdmin->value])
-                ->orderBy('name')
-                ->get(['id', 'name', 'email']),
-            'tracks' => Track::query()->orderBy('code')->get(['id', 'program_id', 'code', 'name']),
-            'programs' => Program::query()->orderBy('code')->get(['id', 'code', 'name']),
-            'schemes' => AssessmentScheme::query()->active()->orderBy('code')->get(['id', 'code', 'name', 'version']),
-            'assessmentTypes' => array_map(
-                static fn (OfferingAssessmentType $t): array => ['value' => $t->value, 'label' => $t->label()],
-                OfferingAssessmentType::cases(),
-            ),
-            'shifts' => array_map(
-                static fn (OfferingShift $s): array => ['value' => $s->value, 'label' => $s->label()],
-                OfferingShift::cases(),
-            ),
-            'statuses' => array_map(
-                static fn (OfferingStatus $s): array => ['value' => $s->value, 'label' => $s->label()],
-                OfferingStatus::cases(),
-            ),
+            'options' => $this->options(),
+            'canManage' => Gate::allows('create', Offering::class),
+            'canDelete' => $user->hasRole(UserRole::SuperAdmin, UserRole::AcademicSection),
         ]);
     }
 
-    public function store(StoreOfferingRequest $request): RedirectResponse
+    public function store(StoreOfferingRequest $request, SaveClassAction $action): RedirectResponse
     {
-        $data = $request->validated();
-        $programIds = $data['program_ids'] ?? [];
-        unset($data['program_ids']);
+        $class = $action->execute(
+            $request->safe()->except('program_ids'),
+            $request->validated('program_ids', []),
+        );
 
-        $offering = Offering::query()->create($data);
-        if ($programIds !== []) {
-            $offering->programs()->sync($programIds);
-        }
-
-        return back()->with('success', 'Class created successfully.');
+        return redirect()->route('offerings.show', $class)->with('success', 'Class created.');
     }
 
-    public function show(Offering $offering): Response
+    public function show(
+        Offering $offering,
+        ClassHeaderBuilder $headerBuilder,
+        OfferingRosterResolver $rosterResolver,
+    ): Response|RedirectResponse {
+        Gate::authorize('view', $offering);
+        if ($offering->main_offering_id !== null) {
+            return redirect()->route('offerings.show', $offering->main_offering_id);
+        }
+
+        $offering->loadCount(['classSessions' => fn ($sessions) => $sessions->where('status', '!=', ClassSessionStatus::Cancelled->value)]);
+
+        return Inertia::render('classes/show', [
+            'classHeader' => $headerBuilder->build($offering),
+            'daysHeld' => $offering->class_sessions_count,
+            'students' => $rosterResolver->resolve($offering)->map(static fn (Enrollment $enrollment): array => [
+                'id' => $enrollment->student_id,
+                'student_code' => $enrollment->student->student_code,
+                'name' => $enrollment->student->name,
+                'phone' => $enrollment->student->phone,
+                'program' => $enrollment->program->code,
+                'status' => $enrollment->status->marksCode() ?? $enrollment->study_mode->label(),
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Open the Mid sheet of a class, preparing it on first use.
+     */
+    public function mid(Offering $offering, EnsureMidSheetAction $action): RedirectResponse
     {
         Gate::authorize('view', $offering);
+        $midSheet = $action->execute($offering->mainOffering ?? $offering);
+        abort_if($midSheet === null, 404);
 
-        $offering->load(['batch', 'subject', 'semester', 'teacher', 'track', 'assessmentScheme', 'programs', 'workflowLogs.actor']);
-
-        return Inertia::render('offerings/show', [
-            'offering' => $offering,
-        ]);
+        return redirect()->route('marks.edit', $midSheet);
     }
 
-    public function update(UpdateOfferingRequest $request, Offering $offering): RedirectResponse
+    public function update(UpdateOfferingRequest $request, Offering $offering, SaveClassAction $action): RedirectResponse
     {
-        $data = $request->validated();
-        $programIds = $data['program_ids'] ?? null;
-        unset($data['program_ids']);
+        $action->execute(
+            array_filter($request->safe()->except('program_ids'), static fn (mixed $value, string $key): bool => $value !== null || $key !== 'status', ARRAY_FILTER_USE_BOTH),
+            $request->validated('program_ids'),
+            $offering->mainOffering ?? $offering,
+        );
 
-        $offering->update($data);
-        if (is_array($programIds)) {
-            $offering->programs()->sync($programIds);
-        }
-
-        return back()->with('success', 'Class updated successfully.');
+        return back()->with('success', 'Class updated.');
     }
 
     public function destroy(Offering $offering): RedirectResponse
     {
         Gate::authorize('delete', $offering);
+        $offering->midSheet?->delete();
         $offering->delete();
 
-        return back()->with('success', 'Class deleted successfully.');
+        return redirect()->route('offerings.index')->with('success', 'Class deleted.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function options(): array
+    {
+        return [
+            'batches' => Batch::query()->orderByDesc('batch_number')->get(['id', 'label']),
+            'subjects' => Subject::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
+            'semesters' => Semester::query()->orderBy('sequence_order')->get(['id', 'name']),
+            'teachers' => User::query()
+                ->where('role', UserRole::Teacher->value)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name']),
+            'programs' => Program::query()->orderBy('code')->get(['id', 'code', 'name']),
+            'shifts' => array_map(
+                static fn (OfferingShift $shift): array => ['value' => $shift->value, 'label' => $shift->label()],
+                OfferingShift::cases(),
+            ),
+            'statuses' => array_map(
+                static fn (OfferingStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
+                OfferingStatus::cases(),
+            ),
+        ];
     }
 }

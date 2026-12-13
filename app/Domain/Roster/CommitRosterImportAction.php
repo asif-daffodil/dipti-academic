@@ -2,6 +2,7 @@
 
 namespace App\Domain\Roster;
 
+use App\Domain\Offerings\AttachEnrollmentToClassesAction;
 use App\Enums\StudentStatus;
 use App\Models\Enrollment;
 use App\Models\Student;
@@ -12,6 +13,7 @@ final class CommitRosterImportAction
 {
     public function __construct(
         private readonly PreviewRosterImportAction $previewAction,
+        private readonly AttachEnrollmentToClassesAction $attachToClasses,
     ) {}
 
     /**
@@ -61,7 +63,7 @@ final class CommitRosterImportAction
                 &$upsertedEnrollments,
             ): void {
                 foreach ($preview['rows'] as $row) {
-                    $student = Student::query()->where('student_code', $row['student_code'])->first();
+                    $student = Student::withTrashed()->where('student_code', $row['student_code'])->first();
 
                     if ($student === null) {
                         $student = Student::query()->create([
@@ -75,6 +77,9 @@ final class CommitRosterImportAction
                         ]);
                         $createdStudents++;
                     } elseif ($updateExisting) {
+                        if ($student->trashed()) {
+                            $student->restore();
+                        }
                         $student->update([
                             'name' => $row['name'],
                             'phone' => $row['phone'] ?? $student->phone,
@@ -99,6 +104,7 @@ final class CommitRosterImportAction
                         ],
                     );
                     $upsertedEnrollments++;
+                    $this->attachToClasses->execute($enrollment);
 
                     if ($offeringId !== null) {
                         $enrollment->offerings()->syncWithoutDetaching([$offeringId => ['status' => 'enrolled']]);

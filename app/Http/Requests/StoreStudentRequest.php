@@ -40,6 +40,8 @@ class StoreStudentRequest extends FormRequest
         return [
             'student_code' => ['required', 'string', 'max:40', 'unique:students,student_code'],
             'name' => ['required', 'string', 'max:150'],
+            'batch_id' => ['required', 'integer', 'exists:batches,id'],
+            'program_id' => ['required', 'integer', 'exists:programs,id'],
             'phone' => ['nullable', 'string', 'max:32'],
             'secondary_phone' => ['nullable', 'string', 'max:32'],
             'email' => ['nullable', 'email', 'max:150'],

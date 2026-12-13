@@ -30,4 +30,16 @@ enum MarksWorkflowStatus: string
     {
         return $this === self::Approved || $this === self::Locked;
     }
+
+    /**
+     * The three states people work with: still open, waiting for the office, accepted.
+     */
+    public function simpleLabel(): string
+    {
+        return match ($this) {
+            self::Draft => 'Open',
+            self::Submitted, self::Verified => 'Submitted',
+            self::Approved, self::Locked => 'Accepted',
+        };
+    }
 }

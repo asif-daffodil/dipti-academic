@@ -9,9 +9,7 @@ use App\Enums\AttendanceStatus;
 use App\Enums\ClassSessionStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\FollowUpCaseStatus;
-use App\Enums\MonthlySubmissionStatus;
 use App\Enums\UserRole;
-use App\Models\AttendanceMonthlySubmission;
 use App\Models\ClassSession;
 use App\Models\Enrollment;
 use App\Models\FollowUpCase;
@@ -30,7 +28,7 @@ final class AttendanceReportService
     ) {}
 
     /**
-     * Build unified attendance, threshold, compliance, and absent reports from multi-dimensional filters.
+     * Build unified attendance, threshold, and absent reports from multi-dimensional filters.
      *
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
@@ -38,7 +36,6 @@ final class AttendanceReportService
     public function build(array $filters, ?User $actingUser = null): array
     {
         $settings = InstituteSetting::current();
-        $attSettings = $settings->resolvedAttendanceSettings();
         $followupSettings = $settings->resolvedFollowupSettings();
 
         $programId = isset($filters['program_id']) && $filters['program_id'] !== '' ? (int) $filters['program_id'] : null;
@@ -68,7 +65,8 @@ final class AttendanceReportService
         $absentGrouping = ($filters['absent_grouping'] ?? 'week') === 'day' ? 'day' : 'week';
 
         $offeringsQuery = Offering::query()
-            ->with(['batch', 'subject', 'semester', 'teacher', 'programs', 'assessmentScheme', 'attendanceMonthlySubmissions'])
+            ->main()
+            ->with(['batch', 'subject', 'semester', 'teacher', 'programs', 'assessmentScheme'])
             ->latest('id');
 
         if ($offeringId !== null) {
@@ -102,7 +100,6 @@ final class AttendanceReportService
         $studentSummary = [];
         $lowAttendance = [];
         $consecutiveAbsences = [];
-        $submissionCompliance = [];
         $absentReport = [];
 
         foreach ($offerings as $offering) {
@@ -296,46 +293,6 @@ final class AttendanceReportService
                     }
                 }
             }
-
-            // Teacher submission compliance for all months appearing in sessions or existing submissions
-            $sessionMonths = $sessions->toBase()->map(static fn (ClassSession $s): string => $s->yearMonthKey());
-            $subMonths = $offering->attendanceMonthlySubmissions->pluck('year_month');
-            $allMonths = $sessionMonths->merge($subMonths)->unique()->sortDesc()->values();
-            $subMap = $offering->attendanceMonthlySubmissions->keyBy('year_month');
-
-            foreach ($allMonths as $ym) {
-                $sub = $subMap->get($ym);
-                $dueDate = $sub instanceof AttendanceMonthlySubmission
-                    ? $sub->due_date
-                    : AttendanceMonthlySubmission::computeDueDate($ym, $attSettings['accounts_submission_due_day'], $attSettings['accounts_deadline_mode']);
-
-                $isLocked = $sub instanceof AttendanceMonthlySubmission && $sub->is_locked;
-                $isLate = $sub instanceof AttendanceMonthlySubmission && $sub->is_late;
-                $isOverdue = ! $isLocked && now()->gt($dueDate->copy()->endOfDay());
-
-                $complianceState = match (true) {
-                    $isLocked && $isLate => 'Submitted Late',
-                    $isLocked => 'On Time',
-                    $isOverdue => 'Overdue',
-                    default => 'Pending',
-                };
-
-                $submissionCompliance[] = [
-                    'offering_id' => $offering->id,
-                    'offering_label' => "{$offering->batch->label} — {$offering->subject->name}",
-                    'teacher_name' => $offering->teacher_id !== null ? $offering->teacher->name : 'Unassigned',
-                    'shift_label' => $offering->shift->label(),
-                    'year_month' => $ym,
-                    'due_date' => $dueDate->toDateString(),
-                    'status' => $sub instanceof AttendanceMonthlySubmission ? $sub->status->value : MonthlySubmissionStatus::Open->value,
-                    'is_locked' => $isLocked,
-                    'is_late' => $isLate,
-                    'days_late' => $sub instanceof AttendanceMonthlySubmission ? $sub->days_late : 0,
-                    'is_overdue' => $isOverdue,
-                    'compliance_state' => $complianceState,
-                    'submitted_at' => $sub?->submitted_at?->toDateTimeString(),
-                ];
-            }
         }
 
         usort($lowAttendance, static fn (array $a, array $b): int => $a['attendance_percent'] <=> $b['attendance_percent']);
@@ -360,7 +317,6 @@ final class AttendanceReportService
             'student_summary' => $studentSummary,
             'low_attendance' => $lowAttendance,
             'consecutive_absences' => $consecutiveAbsences,
-            'submission_compliance' => $submissionCompliance,
             'absent_report' => $absentReport,
         ];
     }

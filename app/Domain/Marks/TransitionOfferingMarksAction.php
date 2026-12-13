@@ -30,9 +30,10 @@ final class TransitionOfferingMarksAction
             'submit' => $this->resolveSubmit($offering, $actor, $fromStatus),
             'verify' => $this->resolveVerify($actor, $fromStatus),
             'approve' => $this->resolveApprove($actor, $fromStatus),
+            'accept' => $this->resolveAccept($actor, $fromStatus),
             'lock' => $this->resolveLock($actor, $fromStatus),
-            'return' => $this->resolveReturn($actor, $fromStatus, $trimmedComment),
-            'unlock' => $this->resolveUnlock($actor, $fromStatus, $trimmedComment),
+            'return' => $this->resolveReturn($offering, $actor, $fromStatus, $trimmedComment),
+            'unlock' => $this->resolveUnlock($offering, $actor, $fromStatus, $trimmedComment),
             default => throw ValidationException::withMessages([
                 'action' => "Unknown workflow action [{$action}].",
             ]),
@@ -54,6 +55,9 @@ final class TransitionOfferingMarksAction
                 } elseif ($action === 'verify') {
                     $updates['marks_verified_at'] = now();
                 } elseif ($action === 'approve') {
+                    $updates['marks_approved_at'] = now();
+                } elseif ($action === 'accept') {
+                    $updates['marks_verified_at'] = $offering->marks_verified_at ?? now();
                     $updates['marks_approved_at'] = now();
                 } elseif ($action === 'lock') {
                     $updates['marks_locked_at'] = now();
@@ -96,6 +100,17 @@ final class TransitionOfferingMarksAction
             ]);
         }
 
+        $midSheet = $offering->midSheet;
+        if (
+            $midSheet instanceof Offering
+            && $midSheet->marks_workflow_status === MarksWorkflowStatus::Draft
+            && $midSheet->assessmentMarks()->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'workflow' => 'Submit the Mid sheet first, then submit the Final sheet.',
+            ]);
+        }
+
         return MarksWorkflowStatus::Submitted;
     }
 
@@ -129,6 +144,24 @@ final class TransitionOfferingMarksAction
         return MarksWorkflowStatus::Approved;
     }
 
+    /**
+     * One-step acceptance of a submitted sheet by the coordinator or the Academic Section.
+     */
+    private function resolveAccept(User $actor, MarksWorkflowStatus $fromStatus): MarksWorkflowStatus
+    {
+        if (! $actor->hasRole(UserRole::CourseCoordinator, UserRole::AcademicSection, UserRole::SuperAdmin)) {
+            throw new AuthorizationException('Only the Course Coordinator or the Academic Section can accept a mark sheet.');
+        }
+
+        if (! in_array($fromStatus, [MarksWorkflowStatus::Submitted, MarksWorkflowStatus::Verified], true)) {
+            throw ValidationException::withMessages([
+                'workflow' => 'Only a submitted mark sheet can be accepted.',
+            ]);
+        }
+
+        return MarksWorkflowStatus::Approved;
+    }
+
     private function resolveLock(User $actor, MarksWorkflowStatus $fromStatus): MarksWorkflowStatus
     {
         if (! $actor->hasRole(UserRole::AcademicSection, UserRole::SuperAdmin)) {
@@ -144,12 +177,12 @@ final class TransitionOfferingMarksAction
         return MarksWorkflowStatus::Locked;
     }
 
-    private function resolveReturn(User $actor, MarksWorkflowStatus $fromStatus, ?string $comment): MarksWorkflowStatus
+    private function resolveReturn(Offering $offering, User $actor, MarksWorkflowStatus $fromStatus, ?string $comment): MarksWorkflowStatus
     {
         $canReturnSubmitted = $fromStatus === MarksWorkflowStatus::Submitted
             && $actor->hasRole(UserRole::CourseCoordinator, UserRole::AcademicSection, UserRole::SuperAdmin);
         $canReturnHigher = in_array($fromStatus, [MarksWorkflowStatus::Verified, MarksWorkflowStatus::Approved], true)
-            && $actor->hasRole(UserRole::AcademicSection, UserRole::SuperAdmin);
+            && $actor->hasRole(UserRole::CourseCoordinator, UserRole::AcademicSection, UserRole::SuperAdmin);
 
         if (! $canReturnSubmitted && ! $canReturnHigher) {
             if (! $actor->hasRole(UserRole::CourseCoordinator, UserRole::AcademicSection, UserRole::SuperAdmin)) {
@@ -166,10 +199,12 @@ final class TransitionOfferingMarksAction
             ]);
         }
 
+        $this->ensureFinalSheetIsOpen($offering);
+
         return MarksWorkflowStatus::Draft;
     }
 
-    private function resolveUnlock(User $actor, MarksWorkflowStatus $fromStatus, ?string $reason): MarksWorkflowStatus
+    private function resolveUnlock(Offering $offering, User $actor, MarksWorkflowStatus $fromStatus, ?string $reason): MarksWorkflowStatus
     {
         // Strictly Academic Section only per domain specification
         if ($actor->role !== UserRole::AcademicSection) {
@@ -188,6 +223,22 @@ final class TransitionOfferingMarksAction
             ]);
         }
 
+        $this->ensureFinalSheetIsOpen($offering);
+
         return MarksWorkflowStatus::Draft;
+    }
+
+    /**
+     * Mid marks feed the Final sheet, so a Mid sheet may reopen only while its Final sheet is open.
+     */
+    private function ensureFinalSheetIsOpen(Offering $offering): void
+    {
+        $class = $offering->mainOffering;
+
+        if ($class instanceof Offering && $class->marks_workflow_status !== MarksWorkflowStatus::Draft) {
+            throw ValidationException::withMessages([
+                'workflow' => 'The Final sheet is already submitted. Send the Final sheet back first.',
+            ]);
+        }
     }
 }

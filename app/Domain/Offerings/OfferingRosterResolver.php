@@ -11,12 +11,13 @@ final class OfferingRosterResolver
     /**
      * Resolve enrollments belonging to the offering, ordered by student code.
      * Uses explicit enrollment_offering links when present, otherwise matches active/batch enrollments
-     * matching the offering's track and attached programs.
+     * matching the offering's track and attached programs. A Mid sheet always shares its class roster.
      *
      * @return Collection<int, Enrollment>
      */
     public function resolve(Offering $offering): Collection
     {
+        $offering = $offering->mainOffering ?? $offering;
         $offering->loadMissing(['programs']);
 
         $explicitCount = $offering->enrollments()->count();

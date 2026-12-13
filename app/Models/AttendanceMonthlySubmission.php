@@ -91,22 +91,4 @@ class AttendanceMonthlySubmission extends Model
     {
         return $this->belongsTo(User::class, 'unlocked_by');
     }
-
-    public static function isMonthLocked(int $offeringId, string $yearMonth): bool
-    {
-        return self::query()
-            ->where('offering_id', $offeringId)
-            ->where('year_month', $yearMonth)
-            ->where('is_locked', true)
-            ->exists();
-    }
-
-    public static function computeDueDate(string $yearMonth, int $dueDay = 10, string $mode = 'following_month'): Carbon
-    {
-        $monthStart = Carbon::createFromFormat('Y-m-d', "{$yearMonth}-01")->startOfDay();
-        $targetMonth = $mode === 'current_month' ? $monthStart : $monthStart->copy()->addMonth();
-        $clampedDay = min(max(1, $dueDay), $targetMonth->daysInMonth);
-
-        return $targetMonth->day($clampedDay)->startOfDay();
-    }
 }

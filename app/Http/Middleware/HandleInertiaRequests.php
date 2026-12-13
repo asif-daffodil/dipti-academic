@@ -85,6 +85,7 @@ class HandleInertiaRequests extends Middleware
                     'issueCertificates' => $user->can('issue', Certificate::class),
                     'viewAuditLogs' => $user->can('viewAny', AuditLog::class),
                     'manageSettings' => $user->can('update', new InstituteSetting),
+                    'viewTeachers' => $user->can('view-teachers'),
                     'viewCatalog' => $user->can('viewAny', Batch::class),
                     'viewReports' => $user->can('viewAny', ClassSession::class),
                     'viewActivities' => $user->can('viewAny', ClassActivity::class),

@@ -3,6 +3,7 @@
 use App\Enums\AttendanceStatus;
 use App\Enums\ClassSessionStatus;
 use App\Enums\EnrollmentStatus;
+use App\Enums\MonthlySubmissionStatus;
 use App\Enums\UserRole;
 use App\Models\AssessmentMark;
 use App\Models\AssessmentScheme;
@@ -87,16 +88,16 @@ test('teacher can capture default-present sessions, bulk update, remarks, and de
         'status' => ClassSessionStatus::Held->value,
     ])->assertForbidden();
 
-    // Teacher A opens index & creates session -> defaults Active students Present (1.0), DO/BT Absent (0.0)
-    $this->actingAs($teacherA)->get(route('attendance.index'))
+    // Teacher A opens the class attendance page & creates session -> defaults Active students Present (1.0), DO/BT Absent (0.0)
+    $this->actingAs($teacherA)->get(route('attendance.show', $offeringA))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('attendance/index')
-            ->has('offerings', 1)
-            ->where('offerings.0.counters.total', 5)
-            ->where('offerings.0.counters.bt', 1)
-            ->where('offerings.0.counters.bt_from', 1)
-            ->where('offerings.0.counters.dout', 1)
+            ->component('attendance/show')
+            ->has('register.rows', 5)
+            ->where('counters.total', 5)
+            ->where('counters.bt', 1)
+            ->where('counters.bt_from', 1)
+            ->where('counters.dout', 1)
         );
 
     $this->actingAs($teacherA)->postJson(route('attendance.sessions.store', $offeringA), [
@@ -177,21 +178,13 @@ test('teacher can capture default-present sessions, bulk update, remarks, and de
     expect($mark2->fresh()->attendance_override_reason)->toBe('Approved lab makeup waiver');
 });
 
-test('configurable 48h edit window requires audit reason afterwards and honors strict lock setting', function () {
+test('teacher can edit a session for one week, after which only office roles can correct it with an audited reason', function () {
     Carbon::setTestNow('2026-11-10 10:00:00');
 
-    $admin = User::factory()->withRole(UserRole::AcademicSection)->create();
     $teacher = User::factory()->withRole(UserRole::Teacher)->create();
-    $program = Program::factory()->create(['code' => 'DSE']);
     $batch = Batch::factory()->create(['batch_number' => 942]);
-    $offering = Offering::factory()->create([
-        'batch_id' => $batch->id,
-        'teacher_id' => $teacher->id,
-    ]);
-    $enrollment = Enrollment::factory()->create([
-        'batch_id' => $batch->id,
-        'program_id' => $program->id,
-    ]);
+    $offering = Offering::factory()->create(['batch_id' => $batch->id, 'teacher_id' => $teacher->id]);
+    $enrollment = Enrollment::factory()->create(['batch_id' => $batch->id]);
 
     $this->actingAs($teacher)->postJson(route('attendance.sessions.store', $offering), [
         'session_date' => '2026-11-10',
@@ -200,33 +193,65 @@ test('configurable 48h edit window requires audit reason afterwards and honors s
     ])->assertCreated();
 
     $session = ClassSession::query()->where('offering_id', $offering->id)->firstOrFail();
+    $payload = fn (AttendanceStatus $status, ?string $reason = null): array => [
+        'entries' => [['enrollment_id' => $enrollment->id, 'status' => $status->value]],
+        'edit_reason' => $reason,
+    ];
+    $savedStatus = fn (): AttendanceStatus => AttendanceRecord::query()
+        ->where('class_session_id', $session->id)
+        ->where('enrollment_id', $enrollment->id)
+        ->firstOrFail()
+        ->status;
 
-    // Within 48h window (24h later): edits succeed without edit_reason
-    Carbon::setTestNow('2026-11-11 10:00:00');
-    $this->actingAs($teacher)->postJson(route('attendance.sessions.save', $session), [
-        'entries' => [['enrollment_id' => $enrollment->id, 'status' => AttendanceStatus::Late->value]],
-    ])->assertOk();
+    // Exactly one week later the teacher can still edit, without a reason
+    Carbon::setTestNow('2026-11-17 10:00:00');
+    $this->actingAs($teacher)->postJson(route('attendance.sessions.save', $session), $payload(AttendanceStatus::Late))->assertOk();
+    expect($savedStatus())->toBe(AttendanceStatus::Late);
 
-    // Past 48h window (49h later): missing edit_reason returns 422
-    Carbon::setTestNow('2026-11-12 11:00:01');
-    $this->actingAs($teacher)->postJson(route('attendance.sessions.save', $session), [
-        'entries' => [['enrollment_id' => $enrollment->id, 'status' => AttendanceStatus::Absent->value]],
-    ])->assertUnprocessable()->assertJsonValidationErrors('edit_reason');
+    // One second past the week the teacher is blocked, even with a reason, and that earlier edit did not extend the window
+    Carbon::setTestNow('2026-11-17 10:00:01');
+    $this->actingAs($teacher)->postJson(route('attendance.sessions.save', $session), $payload(AttendanceStatus::Absent, 'Late fix attempt'))->assertForbidden();
+    expect($savedStatus())->toBe(AttendanceStatus::Late);
 
-    // Past 48h window WITH edit_reason succeeds and logs audited post-window reason
-    $this->actingAs($teacher)->postJson(route('attendance.sessions.save', $session), [
-        'entries' => [['enrollment_id' => $enrollment->id, 'status' => AttendanceStatus::Absent->value]],
-        'edit_reason' => 'Corrected scan sheet entry',
-    ])->assertOk();
+    $this->actingAs($teacher)->get(route('attendance.show', ['offering' => $offering, 'session' => $session]))->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('selectedSession.edit_locked', true)
+    );
 
-    expect(
-        AuditLog::query()
+    foreach ([UserRole::CourseCoordinator, UserRole::AcademicSection] as $role) {
+        $officeUser = User::factory()->withRole($role)->create();
+
+        $this->actingAs($officeUser)->get(route('attendance.show', ['offering' => $offering, 'session' => $session]))->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('selectedSession.edit_locked', false)
+        );
+        $this->actingAs($officeUser)->postJson(route('attendance.sessions.save', $session), $payload(AttendanceStatus::Absent))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('edit_reason');
+        $this->actingAs($officeUser)->postJson(route('attendance.sessions.save', $session), $payload(AttendanceStatus::Absent, "Corrected by {$role->value}"))
+            ->assertOk();
+    }
+
+    expect($savedStatus())->toBe(AttendanceStatus::Absent)
+        ->and(AuditLog::query()
             ->where('auditable_type', AttendanceRecord::class)
-            ->where('reason', '[Post-window edit] Corrected scan sheet entry')
-            ->exists(),
-    )->toBeTrue();
+            ->where('reason', '[Post-window edit] Corrected by course_coordinator')
+            ->exists())->toBeTrue();
+});
 
-    // Admin enables strict lock_teacher_after_edit_window + 12h window -> Teacher blocked (403) while Admin can edit with reason
+test('the teacher edit window stays configurable from institute settings', function () {
+    Carbon::setTestNow('2026-11-10 10:00:00');
+
+    $admin = User::factory()->withRole(UserRole::AcademicSection)->create();
+    $teacher = User::factory()->withRole(UserRole::Teacher)->create();
+    $batch = Batch::factory()->create(['batch_number' => 944]);
+    $offering = Offering::factory()->create(['batch_id' => $batch->id, 'teacher_id' => $teacher->id]);
+    $enrollment = Enrollment::factory()->create(['batch_id' => $batch->id]);
+
+    $this->actingAs($teacher)->postJson(route('attendance.sessions.store', $offering), [
+        'session_date' => '2026-11-10',
+        'status' => ClassSessionStatus::Held->value,
+    ])->assertCreated();
+    $session = ClassSession::query()->where('offering_id', $offering->id)->firstOrFail();
+
     $this->actingAs($admin)->post(route('institute.update'), [
         'institute_name' => 'DIPTI Campus',
         'address' => 'Dhaka',
@@ -234,95 +259,37 @@ test('configurable 48h edit window requires audit reason afterwards and honors s
         'attendance_settings' => [
             'edit_window_hours' => 12,
             'lock_teacher_after_edit_window' => '1',
-            'accounts_submission_due_day' => 10,
             'default_session_credit' => 1,
             'round_precision' => 0,
             'round_mode' => 'half_up',
         ],
     ])->assertRedirect();
 
+    Carbon::setTestNow('2026-11-10 23:00:00');
     $this->actingAs($teacher)->postJson(route('attendance.sessions.save', $session), [
-        'entries' => [['enrollment_id' => $enrollment->id, 'status' => AttendanceStatus::Present->value]],
-        'edit_reason' => 'Late fix attempt',
+        'entries' => [['enrollment_id' => $enrollment->id, 'status' => AttendanceStatus::Absent->value]],
     ])->assertForbidden();
-
-    $this->actingAs($admin)->postJson(route('attendance.sessions.save', $session), [
-        'entries' => [['enrollment_id' => $enrollment->id, 'status' => AttendanceStatus::Present->value]],
-        'edit_reason' => 'Academic office override',
-    ])->assertOk();
 });
 
-test('monthly accounts submission due on the 10th locks month, flags lateness, and only Academic/SuperAdmin unlock with reason', function () {
-    $academic = User::factory()->withRole(UserRole::AcademicSection)->create();
-    $coordinator = User::factory()->withRole(UserRole::CourseCoordinator)->create();
-    $teacherOnTime = User::factory()->withRole(UserRole::Teacher)->create();
-    $teacherLate = User::factory()->withRole(UserRole::Teacher)->create();
+test('a month submitted to Accounts under the old rule no longer blocks attendance and its record is kept', function () {
+    Carbon::setTestNow('2026-12-15 10:00:00');
 
-    $program = Program::factory()->create(['code' => 'DSE']);
-    $batch = Batch::factory()->create(['batch_number' => 943]);
-
-    $offeringOnTime = Offering::factory()->create(['batch_id' => $batch->id, 'teacher_id' => $teacherOnTime->id]);
-    $offeringLate = Offering::factory()->create(['batch_id' => $batch->id, 'teacher_id' => $teacherLate->id]);
-    $enrollment = Enrollment::factory()->create(['batch_id' => $batch->id, 'program_id' => $program->id]);
-
-    Carbon::setTestNow('2026-11-20 12:00:00');
-    $this->actingAs($teacherOnTime)->postJson(route('attendance.sessions.store', $offeringOnTime), [
-        'session_date' => '2026-11-20',
-        'status' => ClassSessionStatus::Held->value,
-    ])->assertCreated();
-    $this->actingAs($teacherLate)->postJson(route('attendance.sessions.store', $offeringLate), [
-        'session_date' => '2026-11-20',
-        'status' => ClassSessionStatus::Held->value,
-    ])->assertCreated();
-
-    // Submit November 2026 on December 10th (due date) -> On Time & Locked
-    Carbon::setTestNow('2026-12-10 17:00:00');
-    $this->actingAs($teacherOnTime)->postJson(route('attendance.monthly.submit', $offeringOnTime), [
+    $teacher = User::factory()->withRole(UserRole::Teacher)->create();
+    $offering = Offering::factory()->create(['teacher_id' => $teacher->id]);
+    $submission = AttendanceMonthlySubmission::query()->create([
+        'offering_id' => $offering->id,
         'year_month' => '2026-11',
-    ])->assertOk()
-        ->assertJsonPath('is_locked', true)
-        ->assertJsonPath('is_late', false)
-        ->assertJsonPath('days_late', 0);
+        'due_date' => '2026-12-10',
+        'status' => MonthlySubmissionStatus::Submitted,
+        'is_locked' => true,
+        'is_late' => false,
+        'days_late' => 0,
+    ]);
 
-    // Locked month blocks adding new session or editing existing session in 2026-11
-    $this->actingAs($teacherOnTime)->postJson(route('attendance.sessions.store', $offeringOnTime), [
+    $this->actingAs($teacher)->postJson(route('attendance.sessions.store', $offering), [
         'session_date' => '2026-11-25',
         'status' => ClassSessionStatus::Held->value,
-    ])->assertUnprocessable();
+    ])->assertCreated();
 
-    $sessionOnTime = ClassSession::query()->where('offering_id', $offeringOnTime->id)->firstOrFail();
-    $this->actingAs($teacherOnTime)->postJson(route('attendance.sessions.save', $sessionOnTime), [
-        'entries' => [['enrollment_id' => $enrollment->id, 'status' => AttendanceStatus::Absent->value]],
-        'edit_reason' => 'Locked edit attempt',
-    ])->assertUnprocessable();
-
-    // Submit November 2026 on December 14th -> Locked & Flagged LATE (4 days)
-    Carbon::setTestNow('2026-12-14 11:00:00');
-    $this->actingAs($teacherLate)->postJson(route('attendance.monthly.submit', $offeringLate), [
-        'year_month' => '2026-11',
-    ])->assertOk()
-        ->assertJsonPath('is_locked', true)
-        ->assertJsonPath('is_late', true)
-        ->assertJsonPath('days_late', 4);
-
-    $submission = AttendanceMonthlySubmission::query()->where('offering_id', $offeringOnTime->id)->firstOrFail();
-
-    // Teacher & Coordinator cannot unlock; Academic Section requires reason to unlock
-    $this->actingAs($teacherOnTime)->post(route('attendance.monthly.unlock', $submission), ['unlock_reason' => 'Please unlock'])->assertForbidden();
-    $this->actingAs($coordinator)->post(route('attendance.monthly.unlock', $submission), ['unlock_reason' => 'Please unlock'])->assertForbidden();
-
-    $this->actingAs($academic)->post(route('attendance.monthly.unlock', $submission), ['unlock_reason' => ''])
-        ->assertSessionHasErrors('unlock_reason');
-
-    $this->actingAs($academic)->post(route('attendance.monthly.unlock', $submission), ['unlock_reason' => 'Late transfer adjustment approved'])
-        ->assertRedirect();
-
-    expect($submission->fresh()->is_locked)->toBeFalse()
-        ->and($submission->fresh()->unlock_reason)->toBe('Late transfer adjustment approved');
-
-    // Now teacher can edit November 2026 again cleanly (with post-48h audit reason)
-    $this->actingAs($teacherOnTime)->postJson(route('attendance.sessions.save', $sessionOnTime), [
-        'entries' => [['enrollment_id' => $enrollment->id, 'status' => AttendanceStatus::Absent->value]],
-        'edit_reason' => 'Adjusted after official unlock',
-    ])->assertOk();
+    $this->assertModelExists($submission);
 });
