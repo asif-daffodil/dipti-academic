@@ -1,9 +1,9 @@
 import { Head, router } from '@inertiajs/react';
 import { CheckCircle2, LockOpen, Save, Send, Undo2 } from 'lucide-react';
-import { useRef, useState } from 'react';
-import type { ClipboardEvent, KeyboardEvent } from 'react';
+import { useState } from 'react';
 import { ClassHeader } from '@/components/class-header';
 import { EmptyState } from '@/components/data-table';
+import { MarkInput } from '@/components/mark-input';
 import { SheetTools } from '@/components/sheet-tools';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { classBreadcrumbs } from '@/lib/class-breadcrumbs';
 import { cn } from '@/lib/utils';
 import {
     demo as marksDemo,
@@ -23,15 +24,22 @@ import {
     save as saveMarks,
     transition as transitionMarks,
 } from '@/routes/marks';
-import { index as classesIndex } from '@/routes/offerings';
 import { show as printSheet, xlsx as sheetXlsx } from '@/routes/tabulations';
 import type { ClassHeaderData } from '@/types/classes';
+
+/** Columns filled in from another page of the class. */
+const SOURCES = {
+    attendance: 'Attendance',
+    mid: 'Mid',
+    quiz: 'Class tests',
+    assignment: 'Assignments',
+};
 
 type Component = {
     key: string;
     label: string;
     max: number;
-    source: 'attendance' | 'mid' | null;
+    source: keyof typeof SOURCES | null;
 };
 
 type MarkRow = {
@@ -160,7 +168,6 @@ function MarkSheet({
     const [commentFor, setCommentFor] = useState<'return' | 'unlock' | null>(
         null,
     );
-    const table = useRef<HTMLTableElement>(null);
 
     const editable = components.filter(
         (component) => component.source === null,
@@ -286,52 +293,19 @@ function MarkSheet({
         }
     };
 
-    const focusCell = (row: number, column: number) =>
-        table.current
-            ?.querySelector<HTMLInputElement>(`[data-cell="${row}-${column}"]`)
-            ?.focus();
-
-    const moveWithKeys = (
-        event: KeyboardEvent<HTMLInputElement>,
-        row: number,
-        column: number,
-    ) => {
-        if (event.key === 'Enter' || event.key === 'ArrowDown') {
-            event.preventDefault();
-            focusCell(row + 1, column);
-        } else if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            focusCell(row - 1, column);
-        }
-    };
-
-    /** Paste a block copied from Excel or Google Sheets, starting at this cell. */
-    const pasteBlock = (
-        event: ClipboardEvent<HTMLInputElement>,
-        row: number,
-        column: number,
-    ) => {
-        const text = event.clipboardData.getData('text/plain');
-
-        if (!/[\t\n]/.test(text.trimEnd())) {
-            return;
-        }
-
-        event.preventDefault();
+    const pasteBlock = (block: string[][], row: number, column: number) => {
         const changes: Cells = {};
-        text.trimEnd()
-            .split(/\r?\n/)
-            .forEach((line, rowOffset) => {
-                line.split('\t').forEach((value, columnOffset) => {
-                    const target = rows[row + rowOffset];
-                    const component = editable[column + columnOffset];
+        block.forEach((values, rowOffset) =>
+            values.forEach((value, columnOffset) => {
+                const target = rows[row + rowOffset];
+                const component = editable[column + columnOffset];
 
-                    if (target && component) {
-                        changes[cellKey(target.enrollment_id, component.key)] =
-                            value.trim();
-                    }
-                });
-            });
+                if (target && component) {
+                    changes[cellKey(target.enrollment_id, component.key)] =
+                        value;
+                }
+            }),
+        );
         setCells((current) => ({ ...current, ...changes }));
     };
 
@@ -348,7 +322,7 @@ function MarkSheet({
             )}
 
             <div className="overflow-x-auto rounded-lg border">
-                <table ref={table} className="w-full text-sm">
+                <table className="w-full text-sm">
                     <thead className="bg-muted/60 text-xs">
                         <tr>
                             <th
@@ -367,6 +341,11 @@ function MarkSheet({
                                     <span className="block font-normal text-muted-foreground">
                                         out of {component.max}
                                     </span>
+                                    {component.source && (
+                                        <span className="block font-normal text-muted-foreground">
+                                            from {SOURCES[component.source]}
+                                        </span>
+                                    )}
                                 </th>
                             ))}
                             {components.length > 1 && (
@@ -426,15 +405,6 @@ function MarkSheet({
                                             return (
                                                 <td
                                                     key={component.key}
-                                                    title={
-                                                        component.source ===
-                                                        'attendance'
-                                                            ? 'Comes from the attendance sheet'
-                                                            : component.source ===
-                                                                'mid'
-                                                              ? 'Comes from the Mid sheet'
-                                                              : undefined
-                                                    }
                                                     className={cn(
                                                         'px-2 text-center tabular-nums',
                                                         abilities.canEdit &&
@@ -458,42 +428,25 @@ function MarkSheet({
                                                 key={component.key}
                                                 className="p-1"
                                             >
-                                                <input
-                                                    data-cell={`${rowIndex}-${column}`}
-                                                    aria-label={`${component.label} of ${row.student_name}`}
-                                                    aria-invalid={invalid}
-                                                    inputMode="decimal"
-                                                    autoComplete="off"
+                                                <MarkInput
+                                                    label={`${component.label} of ${row.student_name}`}
+                                                    row={rowIndex}
+                                                    column={column}
                                                     value={value}
-                                                    onFocus={(event) =>
-                                                        event.target.select()
-                                                    }
-                                                    onChange={(event) =>
+                                                    invalid={invalid}
+                                                    onChange={(text) =>
                                                         setCells({
                                                             ...cells,
-                                                            [key]: event.target
-                                                                .value,
+                                                            [key]: text,
                                                         })
                                                     }
-                                                    onKeyDown={(event) =>
-                                                        moveWithKeys(
-                                                            event,
-                                                            rowIndex,
-                                                            column,
-                                                        )
-                                                    }
-                                                    onPaste={(event) =>
+                                                    onPasteBlock={(block) =>
                                                         pasteBlock(
-                                                            event,
+                                                            block,
                                                             rowIndex,
                                                             column,
                                                         )
                                                     }
-                                                    className={cn(
-                                                        'h-9 w-full min-w-16 rounded-md border bg-background text-center tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                                                        invalid &&
-                                                            'border-red-600 bg-red-500/10',
-                                                    )}
                                                 />
                                             </td>
                                         );
@@ -651,6 +604,4 @@ function CommentDialog({
     );
 }
 
-ClassMarks.layout = {
-    breadcrumbs: [{ title: 'Classes', href: classesIndex() }],
-};
+ClassMarks.layout = classBreadcrumbs;

@@ -5,10 +5,13 @@ import {
     Award,
     BadgeCheck,
     BarChart3,
+    CalendarRange,
     ClipboardList,
     History,
     LineChart,
     PhoneCall,
+    School,
+    Settings2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { more } from '@/routes';
@@ -17,9 +20,12 @@ import { index as auditLogsIndex } from '@/routes/audit-logs';
 import { index as certificatesIndex } from '@/routes/certificates';
 import { index as enrollmentsIndex } from '@/routes/enrollments';
 import { index as followUpsIndex } from '@/routes/follow-ups';
+import { edit as instituteEdit } from '@/routes/institute';
+import { index as classesIndex } from '@/routes/offerings';
 import { performance as performanceReport } from '@/routes/reports';
 import { index as activityReportsIndex } from '@/routes/reports/activities';
 import { index as attendanceReportsIndex } from '@/routes/reports/attendance';
+import { index as semestersIndex } from '@/routes/semesters';
 import { index as transcriptsIndex } from '@/routes/transcripts';
 
 type MoreItem = {
@@ -35,6 +41,27 @@ export default function More() {
     const can = auth.can;
 
     const items: MoreItem[] = [
+        {
+            title: 'All classes',
+            detail: 'Every class of every batch in one list.',
+            href: classesIndex.url(),
+            icon: School,
+            show: !can?.isTeacher,
+        },
+        {
+            title: 'Semesters',
+            detail: 'Semester names and their order.',
+            href: semestersIndex.url(),
+            icon: CalendarRange,
+            show: can?.viewCatalog && !can.isTeacher,
+        },
+        {
+            title: 'Institute settings',
+            detail: 'Name, address and rules of the institute.',
+            href: instituteEdit.url(),
+            icon: Settings2,
+            show: can?.manageSettings,
+        },
         {
             title: 'Transcripts',
             detail: 'Make a transcript from a published result.',
@@ -57,8 +84,8 @@ export default function More() {
             show: can?.viewStudents,
         },
         {
-            title: 'Assignments and quizzes',
-            detail: 'Record class activities and who submitted.',
+            title: 'Other class work',
+            detail: 'Presentations, projects and lab tasks with submission dates.',
             href: activitiesIndex.url(),
             icon: ClipboardList,
             show: can?.viewActivities,

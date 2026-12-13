@@ -3,6 +3,7 @@
 namespace App\Domain\Offerings;
 
 use App\Models\Offering;
+use App\Models\Program;
 
 final class ClassHeaderBuilder
 {
@@ -12,7 +13,9 @@ final class ClassHeaderBuilder
      * @return array{
      *     id: int,
      *     title: string,
+     *     batch_id: int,
      *     batch_label: string,
+     *     courses: list<array{id: int, code: string}>,
      *     semester_name: string,
      *     teacher_name: string,
      *     shift_label: string,
@@ -24,12 +27,14 @@ final class ClassHeaderBuilder
     public function build(Offering $offering): array
     {
         $class = $offering->mainOffering ?? $offering;
-        $class->loadMissing(['batch', 'subject', 'semester', 'teacher', 'assessmentScheme', 'midSheet']);
+        $class->loadMissing(['batch', 'subject', 'semester', 'teacher', 'assessmentScheme', 'midSheet', 'programs']);
 
         return [
             'id' => $class->id,
             'title' => $class->subject->name,
+            'batch_id' => $class->batch_id,
             'batch_label' => $class->batch->label,
+            'courses' => array_values($class->programs->map(static fn (Program $program): array => $program->only(['id', 'code']))->all()),
             'semester_name' => $class->semester->name,
             'teacher_name' => $class->teacher->name ?? 'No teacher yet',
             'shift_label' => $class->shift->label(),

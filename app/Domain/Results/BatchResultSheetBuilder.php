@@ -147,7 +147,7 @@ final class BatchResultSheetBuilder
         }
 
         return new SheetDocument(
-            name: trim("{$batch->label} {$program?->code}")." {$result['title']}",
+            name: trim("{$program?->code} {$batch->label}")." {$result['title']}",
             titles: array_values(array_filter([
                 InstituteSetting::current()->institute_name,
                 $result['title'],

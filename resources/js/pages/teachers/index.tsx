@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { index as classPlan } from '@/routes/class-plan';
+import { index as batchesIndex } from '@/routes/batches';
 import {
     demo as sheetDemo,
     exportMethod as sheetExport,
@@ -81,7 +81,7 @@ export default function TeachersIndex({
                                     <Plus /> New teacher
                                 </Button>
                                 <Button asChild size="sm">
-                                    <Link href={classPlan()}>
+                                    <Link href={batchesIndex()}>
                                         <UserCheck /> Assign teachers
                                     </Link>
                                 </Button>

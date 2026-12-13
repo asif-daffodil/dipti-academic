@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { index as classPlan } from '@/routes/class-plan';
+import { index as batchesIndex, show as batchShow } from '@/routes/batches';
 import {
     destroy as destroyClass,
     index as classesIndex,
@@ -129,13 +129,11 @@ export default function ClassesIndex({
                                 </Button>
                                 <Button asChild size="sm">
                                     <Link
-                                        href={classPlan({
-                                            query: {
-                                                batch_id:
-                                                    filters.batch_id ??
-                                                    undefined,
-                                            },
-                                        })}
+                                        href={
+                                            filters.batch_id
+                                                ? batchShow(filters.batch_id)
+                                                : batchesIndex()
+                                        }
                                     >
                                         <UserCheck /> Assign teachers
                                     </Link>

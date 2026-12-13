@@ -4,12 +4,13 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceImportController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\BatchController;
+use App\Http\Controllers\BatchCourseController;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\CertificateVerificationController;
 use App\Http\Controllers\ClassActivityController;
 use App\Http\Controllers\ClassActivityReportController;
-use App\Http\Controllers\ClassPlanController;
 use App\Http\Controllers\ClassResultController;
+use App\Http\Controllers\ClassWorkController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\FollowUpController;
@@ -73,6 +74,12 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::resource('tracks', TrackController::class)->only(['store', 'update', 'destroy']);
     Route::resource('subjects', SubjectController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('batches', BatchController::class)->only(['index', 'store', 'update', 'destroy']);
+    // Batch, then its courses, then the subjects of a course with their teachers
+    Route::get('batches/{batch}', [BatchCourseController::class, 'index'])->name('batches.show');
+    Route::post('batches/{batch}/courses', [BatchCourseController::class, 'store'])->name('batches.courses.store');
+    Route::get('batches/{batch}/courses/{program}', [BatchCourseController::class, 'show'])->name('batches.courses.show');
+    Route::post('batches/{batch}/courses/{program}', [BatchCourseController::class, 'savePlan'])->name('batches.courses.plan');
+    Route::delete('batches/{batch}/courses/{program}', [BatchCourseController::class, 'destroy'])->name('batches.courses.destroy');
     Route::resource('semesters', SemesterController::class)->only(['index', 'store', 'update', 'destroy']);
 
     Route::resource('students', StudentController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
@@ -87,14 +94,24 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->parameters(['classes' => 'offering']);
     Route::get('classes/{offering}/mid', [OfferingController::class, 'mid'])->name('offerings.mid');
 
-    // Batch, course, then a teacher for each subject
-    Route::get('class-plan', [ClassPlanController::class, 'index'])->name('class-plan.index');
-    Route::post('class-plan', [ClassPlanController::class, 'store'])->name('class-plan.store');
+    // Class tests and assignments of a class, one mark sheet each
+    Route::controller(ClassWorkController::class)->prefix('classes/{offering}/{kind}')->name('class-work.')->group(function (): void {
+        Route::get('/', 'show')->name('show');
+        Route::get('demo', 'demo')->name('demo');
+        Route::get('export', 'export')->name('export');
+        Route::get('print', 'print')->name('print');
+        Route::post('import', 'import')->name('import');
+        Route::post('marks', 'save')->name('save');
+        Route::post('items', 'storeItem')->name('items.store');
+        Route::patch('items/{item}', 'updateItem')->name('items.update');
+        Route::delete('items/{item}', 'destroyItem')->name('items.destroy');
+    });
 
     // Addresses used before the menu was simplified
     Route::redirect('offerings', '/classes');
     Route::redirect('offerings/{offering}', '/classes/{offering}');
     Route::redirect('marks', '/classes');
+    Route::redirect('class-plan', '/batches');
     Route::redirect('attendance', '/classes');
     Route::redirect('roster-imports', '/students');
 

@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Marks\ImportMarksSheetAction;
 use App\Domain\Marks\SaveOfferingMarksAction;
-use App\Domain\Marks\SyncMidMarksToFinalAction;
+use App\Domain\Marks\SyncLinkedMarksToFinalAction;
 use App\Domain\Marks\SyncOfferingAttendanceAction;
 use App\Domain\Marks\TransitionOfferingMarksAction;
 use App\Domain\Offerings\ClassHeaderBuilder;
@@ -41,7 +41,7 @@ class OfferingMarksController extends Controller
         ClassHeaderBuilder $headerBuilder,
         OfferingRosterResolver $rosterResolver,
         SyncOfferingAttendanceAction $syncAttendance,
-        SyncMidMarksToFinalAction $syncMidMarks,
+        SyncLinkedMarksToFinalAction $syncLinkedMarks,
     ): Response {
         Gate::authorize('view', $offering);
 
@@ -54,10 +54,11 @@ class OfferingMarksController extends Controller
 
         if ($canEdit && $scheme !== null) {
             $syncAttendance->execute($offering, $user);
+            $syncLinkedMarks->execute($offering, $user);
         }
 
         $marks = AssessmentMark::query()->where('offering_id', $offering->id)->get()->keyBy('enrollment_id');
-        $hasMidSheet = $syncMidMarks->midScoresFor($offering) !== null;
+        $linked = $syncLinkedMarks->linkedScoresFor($offering);
         $definition = $scheme->definition ?? [];
 
         $components = [];
@@ -70,7 +71,7 @@ class OfferingMarksController extends Controller
                 'max' => (float) ($component['max'] ?? 0),
                 'source' => match (true) {
                     $isAttendance && $marks->contains(static fn (AssessmentMark $mark): bool => $mark->attendance_auto_score !== null) => 'attendance',
-                    $key === 'mid' && $hasMidSheet => 'mid',
+                    isset($linked[$key]) => (string) $key,
                     default => null,
                 },
             ];

@@ -20,8 +20,6 @@ class SaveClassPlanRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'batch_id' => ['required', 'integer', Rule::exists('batches', 'id')->whereNull('deleted_at')],
-            'program_id' => ['required', 'integer', Rule::exists('programs', 'id')->whereNull('deleted_at')],
             'items' => ['required', 'array', 'max:200'],
             'items.*.program_subject_id' => ['required', 'integer'],
             'items.*.offering_id' => ['nullable', 'integer'],

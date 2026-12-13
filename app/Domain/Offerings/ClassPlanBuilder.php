@@ -14,37 +14,62 @@ use Illuminate\Database\Eloquent\Collection;
 final class ClassPlanBuilder
 {
     /**
-     * @return list<array{program_subject_id: int, semester: string, subject: string, subject_code: string, class: array{id: int, teacher_id: ?int, shift_label: string, shared_with: string}|null}>
+     * Every subject of the course, then any class the students attend that is not on the course's
+     * subject list. Those have no program_subject_id.
+     *
+     * @return list<array{program_subject_id: ?int, semester: string, subject: string, subject_code: string, class: array{id: int, teacher_id: ?int, shift_label: string, shared_with: string}|null}>
      */
     public function build(Batch $batch, Program $program): array
     {
         $classes = $this->classes($batch, $program);
-
+        $listed = [];
         $rows = [];
+
         foreach ($this->subjects($program) as $item) {
             $matching = $classes->filter(
                 static fn (Offering $class): bool => $class->subject_id === $item->subject_id && $class->semester_id === $item->semester_id,
             );
+            $listed = [...$listed, ...$matching->modelKeys()];
 
             foreach ($matching->isEmpty() ? [null] : $matching as $class) {
-                $rows[] = [
+                $rows[] = [$item->semester->sequence_order, [
                     'program_subject_id' => $item->id,
                     'semester' => $item->semester->name,
                     'subject' => $item->subject->name,
                     'subject_code' => $item->subject->code,
-                    'class' => $class instanceof Offering ? [
-                        'id' => $class->id,
-                        'teacher_id' => $class->teacher_id,
-                        'shift_label' => $class->shift->label(),
-                        'shared_with' => $class->programs->isEmpty()
-                            ? 'Whole batch'
-                            : $class->programs->where('id', '!=', $program->id)->pluck('code')->implode(', '),
-                    ] : null,
-                ];
+                    'class' => $class instanceof Offering ? $this->classDetails($class, $program) : null,
+                ]];
             }
         }
 
-        return $rows;
+        foreach ($classes->whereNotIn('id', $listed) as $class) {
+            $rows[] = [$class->semester->sequence_order, [
+                'program_subject_id' => null,
+                'semester' => $class->semester->name,
+                'subject' => $class->subject->name,
+                'subject_code' => $class->subject->code,
+                'class' => $this->classDetails($class, $program),
+            ]];
+        }
+
+        usort($rows, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+
+        return array_column($rows, 1);
+    }
+
+    /**
+     * @return array{id: int, teacher_id: ?int, shift_label: string, shared_with: string}
+     */
+    private function classDetails(Offering $class, Program $program): array
+    {
+        return [
+            'id' => $class->id,
+            'teacher_id' => $class->teacher_id,
+            'shift_label' => $class->shift->label(),
+            'shared_with' => $class->programs->isEmpty()
+                ? 'Whole batch'
+                : $class->programs->where('id', '!=', $program->id)->pluck('code')->implode(', '),
+        ];
     }
 
     /**

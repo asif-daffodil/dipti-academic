@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tabulation;
 
+use App\Domain\Marks\SyncLinkedMarksToFinalAction;
 use App\Domain\Sheets\SheetDocument;
 use App\Models\Offering;
 use Illuminate\Support\Str;
@@ -12,10 +13,9 @@ use Illuminate\Support\Str;
  */
 final class MarksSheetDocumentBuilder
 {
-    private const array AUTOMATIC_COMPONENTS = ['attendance', 'mid'];
-
     public function __construct(
         private readonly TabulationBuilder $tabulationBuilder,
+        private readonly SyncLinkedMarksToFinalAction $linkedMarks,
     ) {}
 
     public function forPrint(Offering $sheet): SheetDocument
@@ -38,6 +38,8 @@ final class MarksSheetDocumentBuilder
         $components = $data['components'];
         $hasTotal = $data['include_total_column'] && ! $isDemo;
         $isMid = count($components) === 1 && $components[0]['key'] === 'mid';
+
+        $automatic = ['attendance', ...array_keys($this->linkedMarks->linkedScoresFor($sheet))];
 
         $columns = [
             ['label' => 'SL NO', 'align' => 'center'],
@@ -64,7 +66,7 @@ final class MarksSheetDocumentBuilder
             $cells = [$row['sl'], $row['student_code'], $row['student_name']];
             foreach ($components as $component) {
                 $value = $row['cells'][$component['key']] ?? '';
-                $keep = ! $isDemo || (! $isMid && in_array($component['key'], self::AUTOMATIC_COMPONENTS, true));
+                $keep = ! $isDemo || (! $isMid && in_array($component['key'], $automatic, true));
                 $cells[] = $keep ? (is_numeric($value) ? (float) $value : $value) : '';
             }
             if ($hasTotal) {
@@ -91,7 +93,7 @@ final class MarksSheetDocumentBuilder
             details: $isDemo ? ["Class No: {$sheet->id}", $data['teacher_line']] : [$data['teacher_line']],
             summaryRows: $passRatio !== null ? [$marksOn, $passOn] : [$marksOn],
             notes: $isDemo
-                ? ['Write A for absent. Do not change the Student ID or Class No.'.($isMid ? '' : ' Attendance and Mid Term are filled in by the system.')]
+                ? ['Write A for absent. Do not change the Student ID or Class No.'.($isMid ? '' : ' Marks already in the sheet come from attendance, Mid, class tests and assignments.')]
                 : ['A = Absent'],
             signatures: $isDemo ? [] : $data['signatures'],
             landscape: $data['landscape'],

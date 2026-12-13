@@ -1,10 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    BookOpen,
     FileSpreadsheet,
+    GraduationCap,
+    Layers,
     LayoutGrid,
     MoreHorizontal,
     School,
-    Settings2,
     UserCheck,
     Users,
 } from 'lucide-react';
@@ -24,8 +26,10 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { dashboard, more } from '@/routes';
 import { index as batchesIndex } from '@/routes/batches';
 import { index as classesIndex } from '@/routes/offerings';
+import { index as programsIndex } from '@/routes/programs';
 import { index as resultsIndex } from '@/routes/results';
 import { index as studentsIndex } from '@/routes/students';
+import { index as subjectsIndex } from '@/routes/subjects';
 import { index as teachersIndex } from '@/routes/teachers';
 import type { NavItem } from '@/types';
 
@@ -37,6 +41,8 @@ export function AppSidebar() {
     const isIn = (...paths: string[]) =>
         paths.some((path) => currentUrl.startsWith(path));
 
+    const isInClass = isIn('/classes', '/attendance', '/marks');
+
     const items: Array<NavItem & { active: boolean }> = [
         {
             title: 'Dashboard',
@@ -44,12 +50,35 @@ export function AppSidebar() {
             icon: LayoutGrid,
             active: currentUrl === dashboard.url(),
         },
-        {
-            title: 'Classes',
-            href: classesIndex(),
-            icon: School,
-            active: isIn('/classes', '/attendance', '/marks'),
-        },
+        ...(can?.isTeacher
+            ? [
+                  {
+                      title: 'Classes',
+                      href: classesIndex(),
+                      icon: School,
+                      active: isInClass,
+                  },
+              ]
+            : [
+                  {
+                      title: 'Batches',
+                      href: batchesIndex(),
+                      icon: Layers,
+                      active: isInClass || isIn('/batches'),
+                  },
+                  {
+                      title: 'Courses',
+                      href: programsIndex(),
+                      icon: GraduationCap,
+                      active: isIn('/programs'),
+                  },
+                  {
+                      title: 'Subjects',
+                      href: subjectsIndex(),
+                      icon: BookOpen,
+                      active: isIn('/subjects'),
+                  },
+              ]),
         ...(can?.viewStudents
             ? [
                   {
@@ -57,16 +86,6 @@ export function AppSidebar() {
                       href: studentsIndex(),
                       icon: Users,
                       active: isCurrentOrParentUrl(studentsIndex()),
-                  },
-              ]
-            : []),
-        ...(can?.viewResults
-            ? [
-                  {
-                      title: 'Results',
-                      href: resultsIndex(),
-                      icon: FileSpreadsheet,
-                      active: isCurrentOrParentUrl(resultsIndex()),
                   },
               ]
             : []),
@@ -80,19 +99,13 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(can?.viewCatalog && !can.isTeacher
+        ...(can?.viewResults
             ? [
                   {
-                      title: 'Setup',
-                      href: batchesIndex(),
-                      icon: Settings2,
-                      active: isIn(
-                          '/batches',
-                          '/subjects',
-                          '/programs',
-                          '/semesters',
-                          '/settings/institute',
-                      ),
+                      title: 'Results',
+                      href: resultsIndex(),
+                      icon: FileSpreadsheet,
+                      active: isCurrentOrParentUrl(resultsIndex()),
                   },
               ]
             : []),
@@ -102,6 +115,8 @@ export function AppSidebar() {
             icon: MoreHorizontal,
             active: isIn(
                 '/more',
+                '/semesters',
+                '/settings/institute',
                 '/activities',
                 '/reports',
                 '/follow-ups',

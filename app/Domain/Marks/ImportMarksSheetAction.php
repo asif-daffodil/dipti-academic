@@ -35,6 +35,7 @@ final class ImportMarksSheetAction
         private readonly OfferingRosterResolver $rosterResolver,
         private readonly SaveOfferingMarksAction $saveMarks,
         private readonly SyncOfferingAttendanceAction $syncAttendance,
+        private readonly SyncLinkedMarksToFinalAction $linkedMarks,
     ) {}
 
     /**
@@ -72,7 +73,7 @@ final class ImportMarksSheetAction
                     $this->readTables($path, $sheet),
                     static fn (array $table): bool => $table['class_no'] === $sheet->id,
                 );
-                if ($table === null || $this->hasNoMarks($table['rows'])) {
+                if ($table === null || $this->hasNoMarks($sheet, $table['rows'])) {
                     continue;
                 }
 
@@ -262,14 +263,15 @@ final class ImportMarksSheetAction
     }
 
     /**
-     * The demo workbook already carries attendance and Mid marks, so those alone do not count.
+     * The demo workbook already carries marks that come from other sheets, so those alone do not count.
      *
      * @param  array<int, array{student_code: string, scores: array<string, int|float|string>}>  $rows
      */
-    private function hasNoMarks(array $rows): bool
+    private function hasNoMarks(Offering $sheet, array $rows): bool
     {
+        $automatic = ['attendance', ...array_keys($this->linkedMarks->linkedScoresFor($sheet))];
         foreach ($rows as $row) {
-            if (array_diff(array_keys($row['scores']), ['attendance', 'mid']) !== []) {
+            if (array_diff(array_keys($row['scores']), $automatic) !== []) {
                 return false;
             }
         }

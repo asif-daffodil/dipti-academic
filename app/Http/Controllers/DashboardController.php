@@ -55,22 +55,21 @@ class DashboardController extends Controller
     private function setupSteps(): array
     {
         return [
-            ['title' => 'Batches', 'count' => Batch::query()->count(), 'href' => route('batches.index', absolute: false)],
             ['title' => 'Subjects', 'count' => Subject::query()->count(), 'href' => route('subjects.index', absolute: false)],
             ['title' => 'Courses and their subjects', 'count' => Program::query()->count(), 'href' => route('programs.index', absolute: false)],
-            ['title' => 'Students', 'count' => Student::query()->count(), 'href' => route('students.index', absolute: false)],
             [
                 'title' => 'Teachers',
                 'count' => User::query()->where('role', UserRole::Teacher->value)->where('is_active', true)->count(),
                 'href' => route('teachers.index', absolute: false),
             ],
             [
-                'title' => 'Assign teachers to subjects',
-                'count' => Offering::query()->main()->whereNotNull('teacher_id')->count(),
-                'href' => route('class-plan.index', absolute: false),
+                'title' => 'Batches: add courses and teachers',
+                'count' => Batch::query()->count(),
+                'href' => route('batches.index', absolute: false),
             ],
+            ['title' => 'Students', 'count' => Student::query()->count(), 'href' => route('students.index', absolute: false)],
             [
-                'title' => 'Publish course results',
+                'title' => 'Batch results',
                 'count' => PublishedResultSnapshot::query()->where('is_current', true)->count(),
                 'href' => route('results.index', absolute: false),
             ],

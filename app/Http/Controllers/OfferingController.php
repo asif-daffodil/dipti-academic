@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Activities\ClassWorkSheetBuilder;
 use App\Domain\Offerings\ClassHeaderBuilder;
 use App\Domain\Offerings\ClassListBuilder;
 use App\Domain\Offerings\EnsureMidSheetAction;
 use App\Domain\Offerings\OfferingRosterResolver;
 use App\Domain\Offerings\SaveClassAction;
 use App\Enums\ClassSessionStatus;
+use App\Enums\ClassWorkKind;
 use App\Enums\OfferingShift;
 use App\Enums\OfferingStatus;
 use App\Enums\UserRole;
@@ -70,6 +72,7 @@ class OfferingController extends Controller
         Offering $offering,
         ClassHeaderBuilder $headerBuilder,
         OfferingRosterResolver $rosterResolver,
+        ClassWorkSheetBuilder $workSheets,
     ): Response|RedirectResponse {
         Gate::authorize('view', $offering);
         if ($offering->main_offering_id !== null) {
@@ -81,6 +84,12 @@ class OfferingController extends Controller
         return Inertia::render('classes/show', [
             'classHeader' => $headerBuilder->build($offering),
             'daysHeld' => $offering->class_sessions_count,
+            'finalParts' => array_column($offering->resolveEffectiveScheme()->definition['components'] ?? [], 'label'),
+            'workCounts' => array_map(static fn (ClassWorkKind $kind): array => [
+                'kind' => $kind->value,
+                'label' => $kind->label(),
+                'count' => $workSheets->items($offering, $kind)->count(),
+            ], ClassWorkKind::cases()),
             'students' => $rosterResolver->resolve($offering)->map(static fn (Enrollment $enrollment): array => [
                 'id' => $enrollment->student_id,
                 'student_code' => $enrollment->student->student_code,

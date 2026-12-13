@@ -68,14 +68,14 @@ test('a course subject sheet adds subjects that are new and refuses one without 
 
 test('choosing a teacher for a course subject makes the class with only the students of that course', function () {
     $item = ProgramSubject::factory()->create(['program_id' => $this->course->id, 'subject_id' => $this->php->id, 'semester_id' => $this->semester->id]);
-    $choice = ['batch_id' => $this->batch->id, 'program_id' => $this->course->id];
-    $save = fn (array $row) => $this->post(route('class-plan.store'), [...$choice, 'items' => [['program_subject_id' => $item->id, ...$row]]]);
+    $choice = [$this->batch, $this->course];
+    $save = fn (array $row) => $this->post(route('batches.courses.plan', $choice), ['items' => [['program_subject_id' => $item->id, ...$row]]]);
 
-    $this->actingAs($this->teacher)->get(route('class-plan.index', $choice))->assertForbidden();
+    $this->actingAs($this->teacher);
     $save(['teacher_id' => $this->teacher->id])->assertForbidden();
 
-    $this->actingAs($this->office)->get(route('class-plan.index', $choice))->assertInertia(
-        fn (AssertableInertia $page) => $page->component('classes/plan')->has('plan', 1)->where('plan.0.class', null)->where('studentsCount', 1),
+    $this->actingAs($this->office)->get(route('batches.courses.show', $choice))->assertInertia(
+        fn (AssertableInertia $page) => $page->component('batches/course')->has('plan', 1)->where('plan.0.class', null)->where('studentsCount', 1),
     );
     $save(['teacher_id' => null])->assertSessionHasNoErrors();
     expect(Offering::query()->where('batch_id', $this->batch->id)->exists())->toBeFalse();
@@ -95,14 +95,37 @@ test('choosing a teacher for a course subject makes the class with only the stud
         ->and($class->midSheet->teacher_id)->toBe($newTeacher->id);
 });
 
+test('a batch lists its courses, and only a course without students or classes can be removed', function () {
+    $newCourse = Program::factory()->create();
+    $url = route('batches.courses.store', $this->batch);
+
+    $this->actingAs($this->teacher)->post($url, ['program_id' => $newCourse->id])->assertForbidden();
+    $this->actingAs($this->office)->post($url, ['program_id' => $newCourse->id])->assertSessionHasNoErrors();
+
+    // Courses that came in with students are listed without being added by hand
+    $this->get(route('batches.show', $this->batch))->assertInertia(
+        fn (AssertableInertia $page) => $page->component('batches/show')->has('courses', 3),
+    );
+
+    $this->delete(route('batches.courses.destroy', [$this->batch, $this->course]))->assertSessionHasErrors('program_id');
+    $this->delete(route('batches.courses.destroy', [$this->batch, $newCourse]))->assertSessionHasNoErrors();
+    $this->get(route('batches.show', $this->batch))->assertInertia(fn (AssertableInertia $page) => $page->has('courses', 2));
+});
+
+test('a class whose subject is not on the course list is still shown under the course', function () {
+    $class = Offering::factory()->create(['batch_id' => $this->batch->id, 'subject_id' => $this->php->id, 'semester_id' => $this->semester->id]);
+
+    $this->actingAs($this->office)->get(route('batches.courses.show', [$this->batch, $this->course]))->assertInertia(
+        fn (AssertableInertia $page) => $page->has('plan', 1)->where('plan.0.class.id', $class->id)->where('plan.0.program_subject_id', null),
+    );
+});
+
 test('each course gets its own result and is published only when every subject has an accepted sheet', function () {
     $subjects = [$this->php, Subject::factory()->create(['name' => 'MySQL', 'is_project' => false])];
     $items = collect($subjects)->map(fn (Subject $subject) => ProgramSubject::factory()->create([
         'program_id' => $this->course->id, 'subject_id' => $subject->id, 'semester_id' => $this->semester->id,
     ]));
-    $plan = fn (ProgramSubject $item) => $this->actingAs($this->office)->post(route('class-plan.store'), [
-        'batch_id' => $this->batch->id,
-        'program_id' => $this->course->id,
+    $plan = fn (ProgramSubject $item) => $this->actingAs($this->office)->post(route('batches.courses.plan', [$this->batch, $this->course]), [
         'items' => [['program_subject_id' => $item->id, 'teacher_id' => $this->teacher->id]],
     ])->assertSessionHasNoErrors();
     $accept = function (): void {
@@ -119,16 +142,20 @@ test('each course gets its own result and is published only when every subject h
     $plan($items[0]);
     $accept();
     $this->get(route('results.index', $query))->assertInertia(
-        fn (AssertableInertia $page) => $page->has('result.rows', 1)
-            ->where('result.rows.0.student_id', $this->student->student_id)
-            ->where('result.missing.0.subject', 'MySQL'),
+        fn (AssertableInertia $page) => $page->has('results.0.sheet.rows', 1)
+            ->where('results.0.sheet.rows.0.student_id', $this->student->student_id)
+            ->where('results.0.sheet.missing.0.subject', 'MySQL'),
     );
     $this->post(route('results.sheet.publish'), $query)->assertSessionHasErrors('publish');
 
     $plan($items[1]);
     $accept();
     $this->get(route('results.index', ['batch_id' => $this->batch->id]))->assertInertia(
-        fn (AssertableInertia $page) => $page->where('filters.program_id', $this->course->id)->has('result.subjects', 2)->has('result.missing', 0),
+        fn (AssertableInertia $page) => $page->where('filters.program_id', null)
+            ->has('results', 1)
+            ->where('results.0.program.id', $this->course->id)
+            ->has('results.0.sheet.subjects', 2)
+            ->has('results.0.sheet.missing', 0),
     );
     $this->get(route('results.sheet.print', $query))->assertOk()->assertSee($this->course->name);
     $this->post(route('results.sheet.publish'), $query)->assertSessionHasNoErrors();

@@ -63,6 +63,14 @@ class Program extends Model
     }
 
     /**
+     * @return BelongsToMany<Batch, $this>
+     */
+    public function batches(): BelongsToMany
+    {
+        return $this->belongsToMany(Batch::class)->withTimestamps();
+    }
+
+    /**
      * @return HasMany<Enrollment, $this>
      */
     public function enrollments(): HasMany

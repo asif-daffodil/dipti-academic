@@ -22,7 +22,7 @@ class BatchController extends Controller
         $status = trim((string) $request->string('status'));
 
         $batches = Batch::query()
-            ->withCount(['enrollments', 'offerings'])
+            ->withCount(['enrollments', 'offerings' => static fn ($classes) => $classes->main()])
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(fn ($sub) => $sub
                     ->where('label', 'like', "%{$search}%")

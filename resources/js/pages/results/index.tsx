@@ -17,7 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { index as classPlan } from '@/routes/class-plan';
+import { show as batchCourseShow } from '@/routes/batches/courses';
 import { edit as marksEdit } from '@/routes/marks';
 import { index as resultsIndex } from '@/routes/results';
 import {
@@ -64,6 +64,13 @@ type ResultSheet = {
     };
 };
 
+type CourseResult = {
+    /** Null only for a batch whose classes belong to no course. */
+    program: { id: number; code: string; name: string } | null;
+    sheet: ResultSheet;
+    published: { id: number; version: number; published_at: string } | null;
+};
+
 type ResultsProps = {
     batches: Array<{ id: number; label: string }>;
     programs: Array<{ id: number; code: string; name: string }>;
@@ -73,8 +80,7 @@ type ResultsProps = {
         program_id: number | null;
         semester_id: number | null;
     };
-    result: ResultSheet | null;
-    published: { id: number; version: number; published_at: string } | null;
+    results: CourseResult[];
     abilities: { canImport: boolean; canPublish: boolean };
 };
 
@@ -83,16 +89,13 @@ export default function ResultsIndex({
     programs,
     semesters,
     filters,
-    result,
-    published,
+    results,
     abilities,
 }: ResultsProps) {
-    const { auth } = usePage().props;
-    const [publishing, setPublishing] = useState(false);
+    const [publishing, setPublishing] = useState<CourseResult | null>(null);
     const query = {
         batch_id: filters.batch_id ?? undefined,
-        // 0 means every course; leaving it out lets the server pick the first one
-        program_id: filters.program_id ?? 0,
+        program_id: filters.program_id ?? undefined,
         semester_id: filters.semester_id ?? undefined,
     };
 
@@ -111,17 +114,9 @@ export default function ResultsIndex({
             }),
         );
 
-    const hasClasses =
-        result !== null &&
-        (result.subjects.length > 0 || result.pending.length > 0);
-    const missing = result?.missing ?? [];
-    const canPublish =
-        abilities.canPublish &&
-        filters.semester_id !== null &&
-        result !== null &&
-        result.rows.length > 0 &&
-        result.pending.length === 0 &&
-        missing.length === 0;
+    const canImport =
+        abilities.canImport &&
+        results.some(({ sheet }) => sheet.pending.length > 0);
 
     return (
         <>
@@ -129,33 +124,19 @@ export default function ResultsIndex({
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold">Results</h1>
-                    {hasClasses && (
+                    {results.length > 0 && (
                         <SheetTools
                             demoUrl={
-                                abilities.canImport && result.pending.length > 0
-                                    ? resultDemo.url({ query })
-                                    : null
+                                canImport ? resultDemo.url({ query }) : null
                             }
                             importUrl={
-                                abilities.canImport && result.pending.length > 0
-                                    ? resultImport.url({ query })
-                                    : null
+                                canImport ? resultImport.url({ query }) : null
                             }
                             importTitle="Import all Final marks"
                             importHint="The demo workbook has one worksheet for each open class. Fill it in and upload it once."
                             exportUrl={resultExport.url({ query })}
                             printUrl={resultPrint.url({ query })}
-                        >
-                            {canPublish && (
-                                <Button
-                                    size="sm"
-                                    onClick={() => setPublishing(true)}
-                                >
-                                    <BadgeCheck />
-                                    {published ? 'Publish again' : 'Publish'}
-                                </Button>
-                            )}
-                        </SheetTools>
+                        />
                     )}
                 </div>
 
@@ -175,14 +156,12 @@ export default function ResultsIndex({
                     <SelectField
                         className="w-full sm:w-72"
                         label="Course"
-                        value={filters.program_id ?? 0}
-                        options={[
-                            ...programs.map((program) => ({
-                                value: program.id,
-                                label: `${program.code} – ${program.name}`,
-                            })),
-                            { value: 0, label: 'All courses together' },
-                        ]}
+                        placeholder="Whole batch"
+                        value={filters.program_id}
+                        options={programs.map((program) => ({
+                            value: program.id,
+                            label: `${program.code} – ${program.name}`,
+                        }))}
                         onChange={(value) => choose({ program_id: value })}
                     />
                     <SelectField
@@ -198,94 +177,130 @@ export default function ResultsIndex({
                     />
                 </div>
 
-                {published && (
-                    <p className="text-sm">
-                        <strong>Published</strong> on {published.published_at}.
-                        Transcripts and certificates use this copy.
-                    </p>
-                )}
-
-                {missing.length > 0 && (
-                    <section
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-600/40 bg-amber-500/10 px-4 py-3 text-sm"
-                        aria-label="Subjects without a class"
-                    >
-                        <p>
-                            <strong>No class yet for:</strong>{' '}
-                            {missing
-                                .map(
-                                    (item) =>
-                                        `${item.subject} (${item.semester})`,
-                                )
-                                .join(', ')}
-                        </p>
-                        {auth.can?.manageOfferings && (
-                            <Button asChild size="sm" variant="outline">
-                                <Link
-                                    href={classPlan({
-                                        query: {
-                                            batch_id:
-                                                filters.batch_id ?? undefined,
-                                            program_id:
-                                                filters.program_id ?? undefined,
-                                        },
-                                    })}
-                                >
-                                    Assign teachers
-                                </Link>
-                            </Button>
-                        )}
-                    </section>
-                )}
-
-                {!hasClasses || result === null ? (
+                {results.length === 0 ? (
                     <EmptyState title="No classes for this choice">
                         Choose another batch, course or semester, or add its
                         classes first.
                     </EmptyState>
                 ) : (
-                    <>
-                        {result.pending.length > 0 && (
-                            <PendingSheets pending={result.pending} />
-                        )}
-                        {result.subjects.length === 0 ? (
-                            <EmptyState title="The result appears here by itself">
-                                As soon as the office accepts a Final sheet, its
-                                marks are added to this result.
-                            </EmptyState>
-                        ) : (
-                            <ResultTable
-                                result={result}
-                                showSemester={filters.semester_id === null}
-                            />
-                        )}
-                    </>
+                    results.map((item) => (
+                        <CourseResultSection
+                            key={item.program?.id ?? 0}
+                            item={item}
+                            batchId={filters.batch_id}
+                            showSemester={filters.semester_id === null}
+                            onPublish={
+                                abilities.canPublish &&
+                                filters.semester_id !== null
+                                    ? () => setPublishing(item)
+                                    : null
+                            }
+                        />
+                    ))
                 )}
             </div>
 
             {publishing && (
                 <PublishDialog
                     batchId={filters.batch_id}
-                    programId={filters.program_id}
+                    programId={publishing.program?.id ?? null}
                     semesterId={filters.semester_id}
-                    isRepublish={published !== null}
-                    onClose={() => setPublishing(false)}
+                    isRepublish={publishing.published !== null}
+                    onClose={() => setPublishing(null)}
                 />
             )}
         </>
     );
 }
 
+/**
+ * The result of one course of the batch, with what is still missing from it.
+ */
+function CourseResultSection({
+    item: { program, sheet, published },
+    batchId,
+    showSemester,
+    onPublish,
+}: {
+    item: CourseResult;
+    batchId: number | null;
+    showSemester: boolean;
+    onPublish: (() => void) | null;
+}) {
+    const { auth } = usePage().props;
+    const isComplete =
+        sheet.rows.length > 0 &&
+        sheet.pending.length === 0 &&
+        sheet.missing.length === 0;
+
+    return (
+        <section
+            className="space-y-4 border-t pt-5"
+            aria-label={program?.name ?? 'Whole batch'}
+        >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 className="text-lg font-semibold">
+                        {program?.name ?? 'Whole batch'}
+                    </h2>
+                    {published && (
+                        <p className="text-sm text-muted-foreground">
+                            Published on {published.published_at}. Transcripts
+                            and certificates use this copy.
+                        </p>
+                    )}
+                </div>
+                {onPublish && isComplete && (
+                    <Button size="sm" onClick={onPublish}>
+                        <BadgeCheck />
+                        {published ? 'Publish again' : 'Publish'}
+                    </Button>
+                )}
+            </div>
+
+            {sheet.missing.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-600/40 bg-amber-500/10 px-4 py-3 text-sm">
+                    <p>
+                        <strong>No class yet for:</strong>{' '}
+                        {sheet.missing
+                            .map(
+                                (subject) =>
+                                    `${subject.subject} (${subject.semester})`,
+                            )
+                            .join(', ')}
+                    </p>
+                    {auth.can?.manageOfferings && batchId && program && (
+                        <Button asChild size="sm" variant="outline">
+                            <Link href={batchCourseShow([batchId, program.id])}>
+                                Assign teachers
+                            </Link>
+                        </Button>
+                    )}
+                </div>
+            )}
+
+            {sheet.pending.length > 0 && (
+                <PendingSheets pending={sheet.pending} />
+            )}
+            {sheet.subjects.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                    The result appears here as soon as the office accepts a
+                    Final sheet.
+                </p>
+            ) : (
+                <ResultTable result={sheet} showSemester={showSemester} />
+            )}
+        </section>
+    );
+}
+
 function PendingSheets({ pending }: { pending: ResultSheet['pending'] }) {
     return (
-        <section className="rounded-lg border" aria-labelledby="pending-title">
-            <h2
-                id="pending-title"
-                className="border-b px-4 py-3 text-sm font-semibold"
-            >
+        <div className="rounded-lg border">
+            <h3 className="border-b px-4 py-3 text-sm font-semibold">
                 Waiting for {pending.length} Final{' '}
                 {pending.length === 1 ? 'sheet' : 'sheets'}
-            </h2>
+            </h3>
             <ul className="divide-y">
                 {pending.map((item) => (
                     <li
@@ -309,7 +324,7 @@ function PendingSheets({ pending }: { pending: ResultSheet['pending'] }) {
                     </li>
                 ))}
             </ul>
-        </section>
+        </div>
     );
 }
 
@@ -323,13 +338,13 @@ function ResultTable({
     const { summary } = result;
 
     return (
-        <section className="space-y-3" aria-labelledby="result-title">
+        <div className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 id="result-title" className="text-base font-semibold">
+                <h3 className="text-sm font-semibold">
                     {result.title}
                     {(result.pending.length > 0 || result.missing.length > 0) &&
                         ' (not complete yet)'}
-                </h2>
+                </h3>
                 <p className="text-sm text-muted-foreground tabular-nums">
                     {summary.students} students · {summary.passed} passed ·{' '}
                     {summary.failed} failed
@@ -428,7 +443,7 @@ function ResultTable({
                     </tbody>
                 </table>
             </div>
-        </section>
+        </div>
     );
 }
 

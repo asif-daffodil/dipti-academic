@@ -5,7 +5,7 @@ import { EmptyState } from '@/components/data-table';
 import { SelectField } from '@/components/select-field';
 import { SheetTools } from '@/components/sheet-tools';
 import { Button } from '@/components/ui/button';
-import { index as classPlan } from '@/routes/class-plan';
+import { index as batchesIndex } from '@/routes/batches';
 import { index as programsIndex } from '@/routes/programs';
 import {
     destroy as removeSubject,
@@ -88,8 +88,8 @@ export default function CourseShow({
                         >
                             {auth.can?.manageOfferings && (
                                 <Button asChild size="sm">
-                                    <Link href={classPlan({ query })}>
-                                        <UserCheck /> Assign teachers
+                                    <Link href={batchesIndex()}>
+                                        <UserCheck /> Assign teachers in a batch
                                     </Link>
                                 </Button>
                             )}

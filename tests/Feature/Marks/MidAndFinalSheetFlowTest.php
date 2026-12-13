@@ -155,11 +155,12 @@ test('accepted final sheets build the semester and full course result, which can
     foreach ([$query, ['batch_id' => $batch->id]] as $choice) {
         $this->actingAs($academic)->get(route('results.index', $choice))->assertInertia(
             fn (AssertableInertia $page) => $page->component('results/index')
-                ->has('result.subjects', 1)
-                ->has('result.rows', 6)
-                ->has('result.pending', 0)
-                ->where('result.rows.0.grand_total', 91)
-                ->where('result.rows.0.status', 'PASS'),
+                ->has('results', 1)
+                ->has('results.0.sheet.subjects', 1)
+                ->has('results.0.sheet.rows', 6)
+                ->has('results.0.sheet.pending', 0)
+                ->where('results.0.sheet.rows.0.grand_total', 91)
+                ->where('results.0.sheet.rows.0.status', 'PASS'),
         );
         $this->get(route('results.sheet.export', $choice))->assertOk()->assertDownload();
         $this->get(route('results.sheet.print', $choice))->assertOk()->assertSee('Grand Total');

@@ -18,7 +18,7 @@ final class SaveOfferingMarksAction
     public function __construct(
         private readonly SubjectResultCalculator $calculator,
         private readonly OfferingRosterResolver $rosterResolver,
-        private readonly SyncMidMarksToFinalAction $syncMidMarks,
+        private readonly SyncLinkedMarksToFinalAction $syncLinkedMarks,
     ) {}
 
     /**
@@ -61,7 +61,7 @@ final class SaveOfferingMarksAction
 
         $roster = $this->rosterResolver->resolve($offering)->keyBy('id');
         $attendanceComponentKey = $this->findAttendanceComponentKey($components);
-        $midScores = $this->syncMidMarks->midScoresFor($offering);
+        $linkedScores = $this->syncLinkedMarks->linkedScoresFor($offering);
 
         $existingMarks = AssessmentMark::query()
             ->where('offering_id', $offering->id)
@@ -82,8 +82,8 @@ final class SaveOfferingMarksAction
 
             $existing = $existingMarks->get($enrollmentId);
             $rawScores = $entry['component_scores'] ?? [];
-            if ($midScores !== null) {
-                $rawScores['mid'] = $midScores[$enrollmentId] ?? null;
+            foreach ($linkedScores as $component => $scores) {
+                $rawScores[$component] = $scores[$enrollmentId] ?? null;
             }
 
             $rowStatus = isset($entry['status_code']) && trim((string) $entry['status_code']) !== ''
@@ -210,7 +210,7 @@ final class SaveOfferingMarksAction
                     $saved[] = $mark;
                 }
 
-                $this->syncMidMarks->execute($offering, $actor);
+                $this->syncLinkedMarks->execute($offering, $actor);
 
                 return $saved;
             });

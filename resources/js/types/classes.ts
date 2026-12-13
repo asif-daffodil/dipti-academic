@@ -1,7 +1,9 @@
 export type ClassHeaderData = {
     id: number;
     title: string;
+    batch_id: number;
     batch_label: string;
+    courses: Array<{ id: number; code: string }>;
     semester_name: string;
     teacher_name: string;
     shift_label: string;

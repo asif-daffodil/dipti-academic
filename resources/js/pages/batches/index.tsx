@@ -1,4 +1,4 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { SetupHeader } from '@/components/setup-header';
@@ -33,6 +33,7 @@ import {
 import {
     destroy as destroyBatch,
     index as batchesIndex,
+    show as batchShow,
     store as storeBatch,
     update as updateBatch,
 } from '@/routes/batches';
@@ -155,7 +156,7 @@ export default function BatchesIndex({
                                     <TableHead>Batch #</TableHead>
                                     <TableHead>Label</TableHead>
                                     <TableHead>Intake</TableHead>
-                                    <TableHead>Enrollments</TableHead>
+                                    <TableHead>Students</TableHead>
                                     <TableHead>Classes</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead className="text-right">
@@ -169,7 +170,14 @@ export default function BatchesIndex({
                                         <TableCell className="font-mono font-semibold">
                                             {b.batch_number}
                                         </TableCell>
-                                        <TableCell>{b.label}</TableCell>
+                                        <TableCell>
+                                            <Link
+                                                href={batchShow(b.id)}
+                                                className="font-medium underline-offset-4 hover:underline"
+                                            >
+                                                {b.label}
+                                            </Link>
+                                        </TableCell>
                                         <TableCell>
                                             {b.intake_year ?? '-'} /{' '}
                                             {b.intake_month ?? '-'}
@@ -185,11 +193,21 @@ export default function BatchesIndex({
                                                 {b.status}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell className="space-x-2 text-right">
+                                        <TableCell className="space-x-2 text-right whitespace-nowrap">
+                                            <Button
+                                                asChild
+                                                size="sm"
+                                                variant="outline"
+                                            >
+                                                <Link href={batchShow(b.id)}>
+                                                    Open courses
+                                                </Link>
+                                            </Button>
                                             {canEdit && (
                                                 <Button
                                                     size="sm"
                                                     variant="ghost"
+                                                    aria-label={`Edit ${b.label}`}
                                                     onClick={() => openEdit(b)}
                                                 >
                                                     <Pencil className="h-4 w-4" />
@@ -199,7 +217,11 @@ export default function BatchesIndex({
                                                 <Button
                                                     size="sm"
                                                     variant="ghost"
+                                                    aria-label={`Delete ${b.label}`}
                                                     onClick={() =>
+                                                        window.confirm(
+                                                            `Delete ${b.label}?`,
+                                                        ) &&
                                                         router.delete(
                                                             destroyBatch.url(
                                                                 b.id,

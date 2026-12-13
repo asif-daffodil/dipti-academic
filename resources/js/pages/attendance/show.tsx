@@ -20,7 +20,7 @@ import {
 } from '@/routes/attendance';
 import { store as storeSession } from '@/routes/attendance/sessions';
 import { demo as attendanceDemo } from '@/routes/attendance-imports';
-import { index as classesIndex } from '@/routes/offerings';
+import { classBreadcrumbs } from '@/lib/class-breadcrumbs';
 import type { ClassHeaderData } from '@/types/classes';
 
 type Register = {
@@ -332,6 +332,4 @@ function RegisterGrid({
     );
 }
 
-AttendanceShow.layout = {
-    breadcrumbs: [{ title: 'Classes', href: classesIndex() }],
-};
+AttendanceShow.layout = classBreadcrumbs;
